@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Evaluador de terceros OTC</title>
 <meta name="claude:search" content="Prototipo para evaluar cuentas de terceros antes de habilitar retiros OTC. Consulta empresas por NIT en el RUES, simula resultados de listas restrictivas y aplica reglas configurables de prevención de lavado de activos. Tiene pestañas de evaluación, configuración de reglas e historial.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#EFF0F5,#15151c);--card:light-dark(#fff,#20202a);--ink:light-dark(#2C2B38,#ECECF3);--mut:light-dark(#5C5A75,#A9A8BE);--line:light-dark(#D6D5E2,#3A3A48);--blue:light-dark(#3F63EC,#8DA4FF);--ok:light-dark(#1F5E3A,#7FD3A0);--okb:light-dark(#E3F4EA,#1C3426);--warn:light-dark(#7A4B00,#F3C978);--warnb:light-dark(#FFF1D6,#3A2D12);--rev:light-dark(#2A46B0,#A9BBFF);--revb:light-dark(#E4EAFF,#232B4A);--bad:light-dark(#9A241C,#FF9C93);--badb:light-dark(#FBE3E1,#40201E)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -27,14 +27,16 @@ nav button{background:none;border:0;color:#C9C8DA;padding:12px 18px;min-height:4
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </style>
-<header><div class="wrap">
-<h1>Evaluador de terceros para retiros OTC</h1>
-<p>Consulta al tercero, aplica tus reglas de prevención de LA/FT y propone una decisión: aprobar, pedir información, retener para revisión o rechazar.</p>
+<header>
+<div class="topbar"><span class="brand">Buda · Terceros OTC</span>
 <nav role="tablist">
 <button role="tab" id="t-eval" aria-selected="true" data-v="eval">Evaluar tercero</button>
 <button role="tab" id="t-cfg" aria-selected="false" data-v="cfg">Configuración de reglas</button>
 <button role="tab" id="t-hist" aria-selected="false" data-v="hist">Historial</button>
-</nav></div></header>
+</nav></div>
+<div class="band"><div class="bw"><div><div class="crumb">ADMIN / RETIROS A TERCEROS /</div><h1 id="ttl">Evaluación de tercero</h1></div>
+<div class="acts" id="acts"><button class="abtn" id="save">Guardar en historial</button><button class="abtn" id="copy">Copiar resumen</button></div></div></div>
+</header>
 
 <style>
 main{padding:24px 16px 48px}
@@ -86,7 +88,7 @@ label.ck input{width:22px;height:22px;flex:none}
 </div>
 
 <div class="card">
-<h2>2. Consulta en listas <span class="sim">Simulado</span></h2>
+<h2>2. Consulta en listas <span class="tag t-sim">Simulado</span></h2>
 <p class="note">Mientras se conecta Compliance Tracker, elige un resultado de ejemplo para ver cómo responde la lógica.</p>
 <div class="f2">
 <label id="lb-ct1">Resultado del titular<select id="ct1"></select></label>
@@ -142,7 +144,6 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <div id="dec" class="dec d0"><b>Completa los datos</b><span>La evaluación se actualiza mientras escribes.</span></div>
 <div id="hits"></div>
 <details><summary>Todas las reglas revisadas</summary><div id="allr"></div></details>
-<div class="row"><button class="btn" id="save">Guardar en historial</button><button class="btn o" id="copy">Copiar resumen</button></div>
 <p id="cmsg" class="note"></p>
 </div></aside>
 </section>
@@ -182,6 +183,51 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 
 </div></main>
 
+<style>
+:root,:root[data-theme=dark]{color-scheme:light;--bg:#EEF1F3;--card:#fff;--ink:#2B3640;--mut:#6B7680;--line:#DCE0E4;--blue:#2F5D8A;--red:#D9534F}
+body{font-family:"Source Sans 3","Source Sans Pro",system-ui,sans-serif;font-size:16px}
+header{background:none;padding:0}
+.topbar{background:#ECEDEE;display:flex;align-items:stretch;flex-wrap:wrap;min-height:60px}
+.brand{background:#fff;padding:0 44px;display:flex;align-items:center;font-size:22px;color:#2B3640}
+nav{gap:0}
+nav button{border-radius:0;color:#2B3640;font-weight:400;font-size:18px;padding:0 26px;min-height:60px}
+nav button[aria-selected=true]{background:var(--red);color:#fff}
+.band{background:#212A33;border-bottom:6px solid var(--red);padding:22px 16px}
+.bw{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.crumb{color:#AEB7C0;font-size:14px;letter-spacing:.02em}
+.band h1{color:#fff;font-size:clamp(28px,3.6vw,40px);font-weight:700;margin-top:6px}
+.acts{display:flex;flex-wrap:wrap;gap:4px}
+.abtn{background:var(--red);color:#fff;border:0;min-height:56px;padding:0 24px;font-size:18px;font-weight:700;cursor:pointer}
+.abtn:hover,.btn:hover{filter:brightness(.92)}
+main{padding:32px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:0;padding:0 24px 22px;gap:16px}
+.card>h2:first-child,.card>.top{margin:0 -24px;padding:16px 24px;background:#F3F4F6;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+.card>.top h2{font-size:17px;font-weight:700}
+h3{font-size:16px;font-weight:700}
+label{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+label.ck{text-transform:none;letter-spacing:0;font-size:16px}
+.rule .nm label.ck{font-size:16px;font-weight:700;color:var(--ink)}
+input,select,textarea{border-radius:3px;height:44px}
+textarea{height:auto}
+.seg button{border-radius:3px;border-color:#2B3640}
+.btn{border-radius:3px;background:var(--red);border-color:var(--red);color:#fff}
+.btn.o{background:#fff;color:var(--ink);border-color:#B9C0C7}
+.note{font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#fff;padding:4px 9px;white-space:nowrap;height:max-content}
+.t-ok{background:#5B9A68}.t-bad,.t4{background:#B5524C}.t3{background:#C89B3C}.t2{background:#C89B3C}.t1{background:#8E6BA8}.t-sim{background:#9B6FB0}
+.dec{border-radius:0;padding:16px 18px}
+.dec b{font-size:24px;text-transform:uppercase;letter-spacing:.06em}
+.d0{background:#E4F1E7;color:#2E6B3C}.d1{background:#EDE6F3;color:#5E3E79}.d2,.d3{background:#FBF1DC;color:#7A5A12}.d4{background:#F6E1DF;color:#8E2E28}
+.rues{border:1px solid var(--line);display:flex;flex-direction:column}
+.rues>div:first-child{padding:14px 18px;background:#F3F4F6;border-bottom:1px solid var(--line)}
+.rues details{padding:0 18px 10px}
+.attrs{display:flex;flex-direction:column;padding:0 18px}
+.attr{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.attr span{text-transform:uppercase;color:var(--mut);font-size:15px;letter-spacing:.02em}
+.attr b{font-weight:400;color:var(--blue)}
+.vac{font-style:normal;color:#A2AAB2;letter-spacing:.15em;font-size:13px}
+@media(max-width:600px){.attr{grid-template-columns:minmax(0,1fr);gap:2px}.brand{padding:0 16px;min-height:52px;width:100%}nav button{min-height:48px;font-size:16px;padding:0 14px}}
+</style>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -233,7 +279,7 @@ cfg=merge(cfg);
 const saveCfg=()=>store.set('otc-cfg',cfg);
 
 /* ---------- pestañas ---------- */
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['eval','cfg','hist'].forEach(v=>$('v-'+v).classList.toggle('hidden',v!==b.dataset.v));if(b.dataset.v==='hist')drawHist()}));
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['eval','cfg','hist'].forEach(v=>$('v-'+v).classList.toggle('hidden',v!==b.dataset.v));$('ttl').textContent={eval:'Evaluación de tercero',cfg:'Configuración de reglas',hist:'Historial de evaluaciones'}[b.dataset.v];$('acts').classList.toggle('hidden',b.dataset.v!=='eval');if(b.dataset.v==='hist')drawHist()}));
 
 /* ---------- Compliance Tracker simulado ---------- */
 const CT=['Sin coincidencias','Coincidencia solo por nombre','PEP','Coincidencia en otras listas restrictivas','Coincidencia en lista vinculante','La consulta no respondió'];
@@ -270,11 +316,11 @@ msg(`El RUES devolvió ${rows.length} registro${rows.length>1?'s':''}. Elige el 
 catch(e){ruesQ=false;msg(`No se pudo consultar el RUES (${esc(e.message)}). Si estás viendo esta página dentro de Claude, ese entorno bloquea conexiones externas: usa la versión en Railway. También puedes usar el ejemplo.`,'bad');run()}}
 const listRows=()=>{$('e-list').innerHTML=rows.length>1?`<label>Registros encontrados<select id="e-sel">${rows.map((r,i)=>`<option value="${i}">${esc(r.razon)} · NIT ${esc(r.nit)} · ${esc(r.estado||'sin estado')}</option>`).join('')}</select></label>`:'';const s=$('e-sel');if(s)s.addEventListener('change',()=>choose(+s.value))};
 const choose=i=>{emp=rows[i];renderEmp();run()};
-const kv=(k,v)=>`<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--mut)">${k}</span><b style="font-weight:700">${esc(v||'—')}</b></div>`;
+const kv=(k,v)=>`<div class="attr"><span>${k}</span><b>${v?esc(v):'<i class="vac">VACÍO</i>'}</b></div>`;
 function renderEmp(){if(!emp){$('e-res').innerHTML='';return}const e=emp;
-$('e-res').innerHTML=`<div style="background:var(--bg);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px">
-<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="note">Resultado del RUES${e.demo?' · <span class="sim">Ejemplo</span>':''}</span><h3 style="margin-top:4px">${esc(e.razon)}</h3></div><span class="chip ${e.estado==='ACTIVA'?'d0':'d4'}">${esc(e.estado||'Sin estado')}</span></div>
-<div class="f2">${kv('NIT',e.nit+(e.dv?'-'+e.dv:''))}${kv('Fecha de matrícula',fmtD(e.fm))}${kv('Último año renovado',e.ar??'')}${kv('Organización jurídica',e.org)}${kv('Categoría',e.cat)}${kv('CIIU principal',e.ciiu)}${kv('Representante legal',e.rep)}${kv('Cámara / matrícula',[e.camara,e.mat].filter(Boolean).join(' · '))}</div>
+$('e-res').innerHTML=`<div class="rues">
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="note">Resultado del RUES${e.demo?' · <span class="sim">Ejemplo</span>':''}</span><h3 style="margin-top:4px">${esc(e.razon)}</h3></div><span class="tag ${e.estado==='ACTIVA'?'t-ok':'t-bad'}">${esc(e.estado||'Sin estado')}</span></div>
+<div class="attrs">${kv('NIT',e.nit+(e.dv?'-'+e.dv:''))}${kv('Fecha de matrícula',fmtD(e.fm))}${kv('Último año renovado',e.ar??'')}${kv('Organización jurídica',e.org)}${kv('Categoría',e.cat)}${kv('CIIU principal',e.ciiu)}${kv('Representante legal',e.rep)}${kv('Cámara / matrícula',[e.camara,e.mat].filter(Boolean).join(' · '))}</div>
 <details><summary>Ver todos los campos que devolvió el RUES</summary><div class="scroll"><table style="font-size:14px;border-collapse:collapse;width:100%">${Object.entries(e.raw).map(([k,v])=>`<tr><td style="padding:4px 10px 4px 0;color:var(--mut)">${esc(k)}</td><td style="padding:4px 0">${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table></div></details></div>`}
 $('e-go').addEventListener('click',rues);$('e-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rues()}});
 $('e-demo').addEventListener('click',()=>{rows=[norm({razon_social:'COMERCIAL ANDINA SAS (EJEMPLO)',nit:'900000000',digito_verificacion:'1',estado_matricula:'ACTIVA',fecha_matricula:'20240410',ultimo_ano_renovado:String(new Date().getFullYear()-1),organizacion_juridica:'SOCIEDAD POR ACCIONES SIMPLIFICADA',categoria_matricula:'SOCIEDAD O PERSONA JURIDICA PRINCIPAL O ESAL',cod_ciiu_act_econ_pri:'4690',representante_legal:'MARIA PEREZ (EJEMPLO)'})];rows[0].demo=true;ruesQ=true;msg('Registro de ejemplo, no es una consulta real.');listRows();choose(0)});
@@ -340,7 +386,7 @@ const ready=(tipo==='p'?($('p-nd').value.trim()!==''):!!emp)&&V('o-m')!=null;
 $('dec').className='dec '+(ready?(sev>=4?'d4':sev===3?'d3':sev===2?'d2':'d0'):'d1');
 $('dec').innerHTML=ready?`<b>${label}</b><span>${sub}</span>`:`<b>Completa los datos</b><span>${tipo==='p'&&!$('p-nd').value.trim()?'Falta el número de documento.':tipo==='e'&&!emp?'Falta consultar la empresa en el RUES.':'Falta el monto del pago.'} La decisión se calcula con lo que ya hay.</span>`;
 const shown=out.filter(x=>x.on&&(x.st==='hit'||(x.st==='sop')));
-$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="chip ${x.st==='sop'?'d0':CHIP[SEV[x.act]]}">${x.st==='sop'?'Cubierta con soporte':esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
+$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="tag ${x.st==='sop'?'t-ok':'t'+SEV[x.act]}">${x.st==='sop'?'Cubierta con soporte':esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
 const ic={hit:'✕',ok:'✓',nd:'–',sop:'✓'};
 $('allr').innerHTML=out.map(x=>`<div class="chk"><b aria-label="${x.st}">${ic[x.st]}</b><span><b>${x.id} ${esc(x.n)}</b>${x.on?'':' (desactivada)'}${x.det?' · '+esc(x.det):''}</span></div>`).join('');
 last={fecha:new Date().toLocaleString('es-CO'),tipo:tipo==='p'?'Persona':'Empresa',tercero:persona,doc:tipo==='p'?$('p-nd').value.trim():(emp?.nit||''),monto:V('o-m'),decision:ready?label:'Incompleta',reglas:act.map(x=>x.id).join(' ')}}
