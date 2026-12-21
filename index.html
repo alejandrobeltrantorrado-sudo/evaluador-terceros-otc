@@ -98,7 +98,9 @@ label.ck input{width:22px;height:22px;flex:none}
 
 <div id="card-fin" class="card hidden">
 <h2>3. Perfil financiero de la empresa</h2>
-<p class="note">El dataset abierto del RUES no trae cifras financieras. Escríbelas desde Supersociedades (SIIS), el formulario de renovación del RUES o estados financieros del cliente. Montos en pesos.</p>
+<p class="note">Se llena solo si la empresa está en los reportes de la Supersociedades cargados en el servidor. Si no, escribe las cifras del formulario de renovación del RUES o de los estados financieros del cliente. Montos en pesos.</p>
+<div class="row"><button class="btn o" id="f-go">Buscar en Supersociedades</button></div>
+<div id="f-msg"></div>
 <div class="f2">
 <label>Fuente<select id="f-src"><option value="">Sin datos</option><option>Supersociedades (SIIS)</option><option>RUES (renovación)</option><option>Estados financieros del cliente</option></select></label>
 <label>Año de corte<input id="f-y" inputmode="numeric" placeholder="Ej: 2025"></label>
@@ -315,14 +317,24 @@ rows=rows.map(norm).sort((a,b)=>(b.estado==='ACTIVA')-(a.estado==='ACTIVA')||(b.
 msg(`El RUES devolvió ${rows.length} registro${rows.length>1?'s':''}. Elige el que corresponde.`);listRows();choose(0)}
 catch(e){ruesQ=false;msg(`No se pudo consultar el RUES (${esc(e.message)}). Si estás viendo esta página dentro de Claude, ese entorno bloquea conexiones externas: usa la versión en Railway. También puedes usar el ejemplo.`,'bad');run()}}
 const listRows=()=>{$('e-list').innerHTML=rows.length>1?`<label>Registros encontrados<select id="e-sel">${rows.map((r,i)=>`<option value="${i}">${esc(r.razon)} · NIT ${esc(r.nit)} · ${esc(r.estado||'sin estado')}</option>`).join('')}</select></label>`:'';const s=$('e-sel');if(s)s.addEventListener('change',()=>choose(+s.value))};
-const choose=i=>{emp=rows[i];renderEmp();run()};
+const choose=i=>{emp=rows[i];renderEmp();run();if(SERVER&&emp.nit)siis(emp.nit)};
+const fmsg=(h,k)=>{$('f-msg').innerHTML=h?`<div class="msg ${k||'info'}">${h}</div>`:''};
+async function siis(nit){nit=String(nit||'').replace(/\D/g,'');if(!nit){fmsg('Primero escribe o consulta un NIT.','bad');return}
+if(!SERVER){fmsg('La búsqueda en Supersociedades solo funciona en la versión publicada en Railway.','bad');return}
+fmsg('Buscando en los reportes de la Supersociedades…');
+try{const r=await fetch('/api/siis?nit='+nit);const j=await r.json();
+if(!j.encontrado){fmsg(j.empresas?`La empresa no está en los ${j.empresas.toLocaleString('es-CO')} reportes cargados. Escribe las cifras a mano.`:'El servidor no tiene reportes de la Supersociedades cargados.','bad');return}
+const set=(i,v)=>{$(i).value=v==null?'':String(Math.round(v))};
+$('f-src').value='Supersociedades (SIIS)';$('f-y').value=String(j.corte).slice(0,4);set('f-a',j.activos);set('f-l',j.pasivos);set('f-eq',j.patrimonio);set('f-i',j.ingresos);
+fmsg(`Cargado desde la Supersociedades: ${esc(j.razon)}, corte ${esc(j.corte)} (${esc(j.punto)}). Las cifras venían en ${esc(String(j.unidadOriginal).toLowerCase())} y se convirtieron a pesos.`+(j.ingresos==null&&j.ingresosParciales!=null?` El corte no es anual, así que los ingresos (${cop(j.ingresosParciales)} en lo corrido del año) no se usan en las reglas de ingreso.`:''));run()}
+catch(e){fmsg('No se pudo consultar el servidor: '+esc(e.message),'bad')}}
 const kv=(k,v)=>`<div class="attr"><span>${k}</span><b>${v?esc(v):'<i class="vac">VACÍO</i>'}</b></div>`;
 function renderEmp(){if(!emp){$('e-res').innerHTML='';return}const e=emp;
 $('e-res').innerHTML=`<div class="rues">
 <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="note">Resultado del RUES${e.demo?' · <span class="sim">Ejemplo</span>':''}</span><h3 style="margin-top:4px">${esc(e.razon)}</h3></div><span class="tag ${e.estado==='ACTIVA'?'t-ok':'t-bad'}">${esc(e.estado||'Sin estado')}</span></div>
 <div class="attrs">${kv('NIT',e.nit+(e.dv?'-'+e.dv:''))}${kv('Fecha de matrícula',fmtD(e.fm))}${kv('Último año renovado',e.ar??'')}${kv('Organización jurídica',e.org)}${kv('Categoría',e.cat)}${kv('CIIU principal',e.ciiu)}${kv('Representante legal',e.rep)}${kv('Cámara / matrícula',[e.camara,e.mat].filter(Boolean).join(' · '))}</div>
 <details><summary>Ver todos los campos que devolvió el RUES</summary><div class="scroll"><table style="font-size:14px;border-collapse:collapse;width:100%">${Object.entries(e.raw).map(([k,v])=>`<tr><td style="padding:4px 10px 4px 0;color:var(--mut)">${esc(k)}</td><td style="padding:4px 0">${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table></div></details></div>`}
-$('e-go').addEventListener('click',rues);$('e-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rues()}});
+$('e-go').addEventListener('click',rues);$('f-go').addEventListener('click',()=>siis(emp?.nit||$('e-q').value));$('e-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rues()}});
 $('e-demo').addEventListener('click',()=>{rows=[norm({razon_social:'COMERCIAL ANDINA SAS (EJEMPLO)',nit:'900000000',digito_verificacion:'1',estado_matricula:'ACTIVA',fecha_matricula:'20240410',ultimo_ano_renovado:String(new Date().getFullYear()-1),organizacion_juridica:'SOCIEDAD POR ACCIONES SIMPLIFICADA',categoria_matricula:'SOCIEDAD O PERSONA JURIDICA PRINCIPAL O ESAL',cod_ciiu_act_econ_pri:'4690',representante_legal:'MARIA PEREZ (EJEMPLO)'})];rows[0].demo=true;ruesQ=true;msg('Registro de ejemplo, no es una consulta real.');listRows();choose(0)});
 
 /* ---------- evaluación ---------- */
