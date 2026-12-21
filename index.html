@@ -97,8 +97,8 @@ label.ck input{width:22px;height:22px;flex:none}
 </div>
 
 <div id="card-fin" class="card hidden">
-<h2>3. Perfil financiero de la empresa</h2>
-<p class="note">Se llena solo con la consulta en línea al SIIS de la Supersociedades, si la empresa le reporta. Si no, escribe las cifras del formulario de renovación del RUES o de los estados financieros del cliente. Montos en pesos.</p>
+<h2>3. Perfil financiero de la empresa <span class="tag t1">Opcional</span></h2>
+<p class="note">Consulta manual y de referencia: por defecto no cambia la decisión, solo la informa. Pulsa el botón para traer las cifras del SIIS de la Supersociedades, si la empresa le reporta. Si no, escribe las cifras del formulario de renovación del RUES o de los estados financieros del cliente. Montos en pesos.</p>
 <div class="row"><button class="btn o" id="f-go">Buscar en Supersociedades</button></div>
 <div id="f-msg"></div>
 <div class="f2">
@@ -118,7 +118,6 @@ label.ck input{width:22px;height:22px;flex:none}
 <label>Relación declarada<select id="o-rel"><option>Contraparte de compra o venta de cripto</option><option>Proveedor</option><option>Empleado o contratista</option><option>Otro</option></select></label>
 <label>Monto de este pago<input id="o-m" inputmode="numeric"></label>
 <label>Acumulado últimos 30 días<input id="o-30" inputmode="numeric" value="0"></label>
-<label>Acumulado últimos 12 meses<input id="o-365" inputmode="numeric" value="0"></label>
 <label>Pagos a este tercero en 24 horas<input id="o-n24" inputmode="numeric" value="0"></label>
 <label>Horas desde que se habilitó la cuenta<input id="o-h" inputmode="numeric" placeholder="Ej: 72"></label>
 <label>Cuentas nuevas registradas hoy por el cliente<input id="o-new" inputmode="numeric" value="1"></label>
@@ -262,25 +261,19 @@ const DEF=[
 {g:'Empresa: registro mercantil (RUES)',id:'E2',n:'Matrícula cancelada, en liquidación o inactiva',why:'Una empresa que no opera no debería recibir pagos comerciales.',act:'Rechazar',p:[]},
 {g:'Empresa: registro mercantil (RUES)',id:'E3',n:'Matrícula sin renovar',why:'No renovar es señal de una empresa sin actividad real.',act:'Retener para revisión',p:[{k:'y',l:'Años de atraso permitidos',v:1}]},
 {g:'Empresa: registro mercantil (RUES)',id:'E4',n:'Empresa recién constituida',why:'Las empresas nuevas que mueven montos altos encajan en la tipología de empresas de fachada.',act:'Retener para revisión',p:[{k:'m',l:'Antigüedad mínima en meses',v:6}]},
-{g:'Empresa: coherencia financiera',id:'F1',n:'Sin perfil financiero o corte antiguo',why:'Sin cifras no se puede medir la coherencia. Por defecto solo informa, para no castigar la falta de dato.',act:'Ninguna (solo informar)',p:[{k:'m',l:'Antigüedad máxima del corte en meses',v:18}]},
-{g:'Empresa: coherencia financiera',id:'F10',n:'Empresa constituida después del último corte anual',why:'Una empresa matriculada después del último cierre no tiene estados financieros anuales en ninguna fuente pública. Hay que pedirle su balance de apertura o estados intermedios para poder medir su coherencia.',act:'Pedir información',p:[{k:'y',l:'Año del último corte anual disponible (vacío = año anterior al actual)',v:''}]},
-{g:'Empresa: coherencia financiera',id:'F11',n:'Empresa sin estados financieros en el SIIS con monto relevante',why:'Si la empresa no reporta a la Supersociedades no hay cifras públicas para medir si el monto es coherente con su operación. Por encima del umbral, hay que pedirle sus estados financieros.',act:'Pedir información',p:[{k:'usd',l:'Desde qué monto en USD',v:10000},{k:'b',l:'Monto que se compara',v:'30',opts:[['1','Este pago'],['30','Acumulado 30 días + este pago']]}]},
-{g:'Empresa: coherencia financiera',id:'F2',n:'Activos frente al monto',why:'Si la empresa recibe mucho más de lo que su tamaño sugiere, puede ser una empresa de papel.',act:'Pedir información',p:[{k:'f',l:'Activos mínimos (veces el monto)',v:0.5,dec:true},{k:'b',l:'Monto que se compara',v:'30',opts:[['1','Este pago'],['30','Acumulado 30 días + este pago']]}]},
-{g:'Empresa: coherencia financiera',id:'F3',n:'Patrimonio mínimo frente al monto',why:'Opcional. Exige que la empresa tenga respaldo propio frente a lo que recibe.',act:'Pedir información',off:true,p:[{k:'f',l:'Patrimonio mínimo (veces el monto)',v:0.2,dec:true}]},
-{g:'Empresa: coherencia financiera',id:'F4',n:'Patrimonio negativo',why:'Una empresa en quiebra técnica que recibe flujos relevantes requiere explicación.',act:'Retener para revisión',p:[]},
-{g:'Empresa: coherencia financiera',id:'F5',n:'Endeudamiento alto',why:'Pasivos muy altos frente a activos indican fragilidad o información poco confiable.',act:'Retener para revisión',p:[{k:'pct',l:'Pasivos / activos máximo (%)',v:90}]},
-{g:'Empresa: coherencia financiera',id:'F6',n:'Pagos de 30 días frente al ingreso mensual (soporte)',why:'Compara lo que recibe con lo que la empresa dice vender.',act:'Pedir información',p:[{k:'pct',l:'% del ingreso mensual',v:30}]},
-{g:'Empresa: coherencia financiera',id:'F7',n:'Pagos de 30 días frente al ingreso mensual (alto)',why:'Recibir más que su ingreso mensual en un mes no es coherente con la operación declarada.',act:'Retener para revisión',p:[{k:'pct',l:'% del ingreso mensual',v:100}]},
-{g:'Empresa: coherencia financiera',id:'F8',n:'Pagos de 12 meses frente al ingreso anual',why:'Buda no debería explicar una parte desproporcionada de lo que factura la empresa.',act:'Retener para revisión',p:[{k:'pct',l:'% del ingreso anual',v:50}]},
-{g:'Empresa: coherencia financiera',id:'F9',n:'Empresa sin ingresos que recibe pagos',why:'Ingresos en cero y pagos relevantes es la señal típica de una empresa de fachada.',act:'Retener para revisión',p:[{k:'usd',l:'Desde qué monto en USD',v:3000}]}
+{g:'Empresa: actividad económica',id:'A1',n:'Actividad restringida',why:'La política de riesgo de Buda no permite operar con terceros de estas actividades.',act:'Rechazar',p:[{k:'c',l:'Códigos CIIU (clase de 4 dígitos o división de 2), separados por coma',v:'05, 07, 08, 0990, 9200',list:true},{k:'w',l:'Palabras clave en la razón social o en la actividad, separadas por coma',v:'webcam, web cam, modelos webcam, estudio webcam, contenido para adultos, casino, apuestas, minería, minera',list:true}]},
+{g:'Empresa: actividad económica',id:'A2',n:'Actividad de alto riesgo',why:'Actividades permitidas que Cumplimiento debe revisar antes del primer pago.',act:'Retener para revisión',p:[{k:'c',l:'Códigos CIIU, separados por coma',v:'',list:true},{k:'w',l:'Palabras clave, separadas por coma',v:'',list:true}]},
+{g:'Empresa: información financiera',id:'F1',n:'Sin estados financieros y monto relevante',why:'Si la empresa no reporta a la Supersociedades o se constituyó después del último cierre anual, no hay cifras públicas: por encima del umbral se le piden al tercero.',act:'Ninguna (solo informar)',p:[{k:'usd',l:'Desde qué monto en USD (acumulado 30 días + este pago)',v:10000}]},
+{g:'Empresa: información financiera',id:'F2',n:'Monto desproporcionado frente a la empresa',why:'Si lo que recibe la empresa en 30 días supera lo que vende en un mes, o si no reporta ingresos, el pago no es coherente con su operación.',act:'Ninguna (solo informar)',p:[{k:'pct',l:'Máximo del acumulado 30 días como % del ingreso mensual',v:100}]},
+{g:'Empresa: información financiera',id:'F3',n:'Patrimonio negativo',why:'Una empresa en quiebra técnica que recibe pagos relevantes requiere explicación.',act:'Ninguna (solo informar)',p:[]}
 ];
 const DEF_GEN={trm:4000,tok:''};
 
-let cfg=store.get('otc-cfg',null);
+let cfg=store.get('otc-cfg-v3',null);
 const fresh=()=>({gen:{...DEF_GEN},r:Object.fromEntries(DEF.map(d=>[d.id,{on:!d.off,act:d.act,p:Object.fromEntries(d.p.map(x=>[x.k,x.v]))}]))});
 const merge=c=>{const f=fresh();if(!c)return f;f.gen={...f.gen,...(c.gen||{})};for(const id in f.r)if(c.r&&c.r[id])f.r[id]={...f.r[id],...c.r[id],p:{...f.r[id].p,...(c.r[id].p||{})}};return f};
 cfg=merge(cfg);
-const saveCfg=()=>store.set('otc-cfg',cfg);
+const saveCfg=()=>store.set('otc-cfg-v3',cfg);
 
 /* ---------- pestañas ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['eval','cfg','hist'].forEach(v=>$('v-'+v).classList.toggle('hidden',v!==b.dataset.v));$('ttl').textContent={eval:'Evaluación de tercero',cfg:'Configuración de reglas',hist:'Historial de evaluaciones'}[b.dataset.v];$('acts').classList.toggle('hidden',b.dataset.v!=='eval');if(b.dataset.v==='hist')drawHist()}));
@@ -319,7 +312,7 @@ rows=rows.map(norm).sort((a,b)=>(b.estado==='ACTIVA')-(a.estado==='ACTIVA')||(b.
 msg(`El RUES devolvió ${rows.length} registro${rows.length>1?'s':''}. Elige el que corresponde.`);listRows();choose(0)}
 catch(e){ruesQ=false;msg(`No se pudo consultar el RUES (${esc(e.message)}). Si estás viendo esta página dentro de Claude, ese entorno bloquea conexiones externas: usa la versión en Railway. También puedes usar el ejemplo.`,'bad');run()}}
 const listRows=()=>{$('e-list').innerHTML=rows.length>1?`<label>Registros encontrados<select id="e-sel">${rows.map((r,i)=>`<option value="${i}">${esc(r.razon)} · NIT ${esc(r.nit)} · ${esc(r.estado||'sin estado')}</option>`).join('')}</select></label>`:'';const s=$('e-sel');if(s)s.addEventListener('change',()=>choose(+s.value))};
-const choose=i=>{if(emp&&rows[i]&&emp.nit!==rows[i].nit)clearFin();emp=rows[i];renderEmp();run();if(SERVER&&emp.nit)siis(emp.nit)};
+const choose=i=>{if(emp&&rows[i]&&emp.nit!==rows[i].nit)clearFin();emp=rows[i];renderEmp();run()};
 const clearFin=()=>{siisSt='';['f-y','f-a','f-l','f-eq','f-i'].forEach(i=>$(i).value='');$('f-src').value='';$('f-msg').innerHTML=''};
 const fmsg=(h,k)=>{$('f-msg').innerHTML=h?`<div class="msg ${k||'info'}">${h}</div>`:''};
 async function siis(nit){nit=String(nit||'').replace(/\D/g,'');if(!nit){fmsg('Primero escribe o consulta un NIT.','bad');return}
@@ -328,8 +321,8 @@ clearFin();fmsg('Buscando en los reportes de la Supersociedades…');
 try{const r=await fetch('/api/siis?nit='+nit);const j=await r.json();
 if(!j.encontrado){siisSt=j.avisoEnLinea?'error':'notfound';run();fmsg((j.avisoEnLinea?`No se pudo consultar el SIIS en línea (${esc(j.avisoEnLinea)}). `:'')+'La empresa no reporta estados financieros a la Supersociedades, o no aparece. Escribe las cifras a mano o pídeselas al tercero.','bad');return}
 const set=(i,v)=>{$(i).value=v==null?'':String(Math.round(v))};
-siisSt='found';$('f-src').value='Supersociedades (SIIS)';$('f-y').value=String(j.corte).slice(0,4);set('f-a',j.activos);set('f-l',j.pasivos);set('f-eq',j.patrimonio);set('f-i',j.ingresos);
-fmsg(`Cargado desde la Supersociedades (${esc(j.fuente||'SIIS')}): ${esc(j.razon)}, corte ${esc(j.corte)} (${esc(j.punto)}). Las cifras venían en ${esc(String(j.unidadOriginal).toLowerCase())} y se convirtieron a pesos.`+(j.ingresos==null&&j.ingresosParciales!=null?` El corte no es anual, así que los ingresos (${cop(j.ingresosParciales)} en lo corrido del año) no se usan en las reglas de ingreso.`:''));run()}
+siisSt='found';if(emp)emp.siisAct=j.actividades||[];$('f-src').value='Supersociedades (SIIS)';$('f-y').value=String(j.corte).slice(0,4);set('f-a',j.activos);set('f-l',j.pasivos);set('f-eq',j.patrimonio);set('f-i',j.ingresos);
+fmsg(`Cargado desde la Supersociedades (${esc(j.fuente||'SIIS')}): ${esc(j.razon)}, corte ${esc(j.corte)} (${esc(j.punto)}). Las cifras venían en ${esc(String(j.unidadOriginal).toLowerCase())} y se convirtieron a pesos.`+(j.actividades?.length?` Actividad: ${esc(j.actividades.join('; '))}.`:'')+(j.ingresos==null&&j.ingresosParciales!=null?` El corte no es anual, así que los ingresos (${cop(j.ingresosParciales)} en lo corrido del año) no se usan en las reglas de ingreso.`:''));run()}
 catch(e){siisSt='error';run();fmsg('No se pudo consultar el servidor: '+esc(e.message),'bad')}}
 const kv=(k,v)=>`<div class="attr"><span>${k}</span><b>${v?esc(v):'<i class="vac">VACÍO</i>'}</b></div>`;
 function renderEmp(){if(!emp){$('e-res').innerHTML='';return}const e=emp;
@@ -344,7 +337,7 @@ $('e-demo').addEventListener('click',()=>{rows=[norm({razon_social:'COMERCIAL AN
 const V=i=>num($(i).value);
 function evaluate(){const g=cfg.gen,trm=num(g.trm)||0,usd=x=>x*trm;const R=cfg.r,out=[];
 const add=(id,st,det)=>{const d=DEF.find(x=>x.id===id),r=R[id];out.push({id,n:d.n,why:d.why,g:d.g,st,det,act:r.act,on:r.on})};
-const m=V('o-m'),a30=V('o-30')||0,a365=V('o-365')||0,soporte=$('o-sop').checked;
+const m=V('o-m'),a30=V('o-30')||0,soporte=$('o-sop').checked;
 /* listas */
 const cts=[$('ct1').value].concat(tipo==='e'?[$('ct2').value]:[]);
 const has=t=>cts.includes(t);
@@ -372,33 +365,29 @@ else if(!emp){add('E1','hit','Sin resultados en el RUES.');['E2','E3','E4'].forE
 else{add('E1','ok','');const act=emp.estado==='ACTIVA';add('E2',act?'ok':'hit',`Estado: ${emp.estado||'sin dato'}.`);
 const y=new Date().getFullYear();add('E3',emp.ar==null?'nd':(y-emp.ar>P('E3').y?'hit':'ok'),emp.ar==null?'El RUES no trajo el año de renovación.':`Último año renovado: ${emp.ar}.`);
 if(emp.fm){const meses=(Date.now()-emp.fm)/2629800000;add('E4',meses<P('E4').m?'hit':'ok',`Antigüedad: ${Math.floor(meses)} meses.`)}else add('E4','nd','El RUES no trajo la fecha de matrícula.')}
-/* financiera */
-const A=V('f-a'),L=V('f-l'),I=V('f-i'),Y=V('f-y');let EQ=V('f-eq');if(EQ==null&&A!=null&&L!=null)EQ=A-L;
-{const yc=num(P('F10').y)||new Date().getFullYear()-1,corte=new Date(yc,11,31);
-if(!emp||!emp.fm)add('F10','nd','Falta la fecha de matrícula del RUES.');
-else{const nueva=emp.fm>corte,conCifras=$('f-src').value==='Estados financieros del cliente'&&V('f-a')!=null;
-add('F10',nueva&&!conCifras?'hit':nueva?'sop':'ok',nueva?(conCifras?`Matriculada el ${fmtD(emp.fm)}; ya hay cifras aportadas por el cliente.`:`Matriculada el ${fmtD(emp.fm)}, después del corte del 31 de diciembre de ${yc}. Pide el balance de apertura o estados financieros intermedios firmados por contador, y el RUT.`):`Matriculada el ${fmtD(emp.fm)}.`)}}
-{const cli=$('f-src').value==='Estados financieros del cliente'&&V('f-a')!=null;
-if(siisSt==='found')add('F11','ok','La empresa tiene estados financieros en el SIIS.');
-else if(m==null)add('F11','nd','Falta el monto del pago.');
-else{const base=P('F11').b==='1'?m:a30+m,lim=usd(P('F11').usd),sobre=base>lim;
-const por=siisSt==='notfound'?'No aparece en el SIIS':siisSt==='error'?'No se pudo consultar el SIIS':'Aún no se ha consultado el SIIS';
-add('F11',!sobre?'ok':cli?'sop':'hit',`${por}. Monto comparado: ${cop(base)}. Umbral: ${cop(lim)}.`+(sobre&&!cli?' Pide estados financieros del último cierre firmados por contador (o certificación de ingresos) y el RUT.':''))}}
-const src=$('f-src').value;const edad=Y?(Date.now()-new Date(Y,11,31))/2629800000:null;
-const sinPerfil=!src||A==null&&I==null;const viejo=Y&&edad>P('F1').m;
-add('F1',sinPerfil||viejo||!Y?'hit':'ok',sinPerfil?'No hay cifras financieras.':!Y?'Falta el año de corte.':`Corte ${Y}.`);
-const usable=!sinPerfil&&!viejo;
-if(!usable||m==null){['F2','F3','F4','F5','F6','F7','F8','F9'].forEach(id=>add(id,'nd',m==null?'Falta el monto del pago.':'Sin perfil financiero vigente.'))}else{
-const base=P('F2').b==='1'?m:a30+m;
-add('F2',A==null?'nd':(A<P('F2').f*base?'hit':'ok'),A==null?'Faltan los activos.':`Activos: ${cop(A)}. Mínimo: ${cop(P('F2').f*base)} (${P('F2').f} × ${cop(base)}).`);
-add('F3',EQ==null?'nd':(EQ<P('F3').f*(a30+m)?'hit':'ok'),EQ==null?'Falta el patrimonio.':`Patrimonio: ${cop(EQ)}. Mínimo: ${cop(P('F3').f*(a30+m))}.`);
-add('F4',EQ==null?'nd':(EQ<0?'hit':'ok'),EQ==null?'Falta el patrimonio.':`Patrimonio: ${cop(EQ)}.`);
-add('F5',A&&L!=null?(L/A*100>P('F5').pct?'hit':'ok'):'nd',A&&L!=null?`Pasivos / activos: ${(L/A*100).toFixed(0)}%.`:'Faltan activos o pasivos.');
-const im=I!=null?I/12:null,r30=im?((a30+m)/im*100):null;
-add('F6',I==null?'nd':I===0?'nd':(r30>P('F6').pct&&r30<=P('F7').pct?'hit':'ok'),I?`Pagos 30 días: ${r30.toFixed(0)}% del ingreso mensual (${cop(im)}).`:'Sin ingresos reportados.');
-add('F7',I==null||I===0?'nd':(r30>P('F7').pct?'hit':'ok'),I?`Pagos 30 días: ${r30.toFixed(0)}% del ingreso mensual.`:'Sin ingresos reportados.');
-add('F8',I==null||I===0?'nd':((a365+m)/I*100>P('F8').pct?'hit':'ok'),I?`Pagos 12 meses: ${((a365+m)/I*100).toFixed(0)}% del ingreso anual.`:'Sin ingresos reportados.');
-add('F9',I===0&&m>=usd(P('F9').usd)?'hit':I===0?'ok':'nd',I===0?'La empresa reporta ingresos en cero.':'Aplica solo si los ingresos son cero.');}}
+/* actividad económica */
+{const nz=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+const codes=[emp?.ciiu,...(emp?.siisAct||[]).map(a=>String(a).split(' - ')[0])].map(c=>String(c||'').replace(/\D/g,'')).filter(Boolean).map(c=>c.padStart(4,'0'));
+const text=nz([emp?.razon,...(emp?.siisAct||[])].join(' '));
+const chk=id=>{const cs=String(P(id).c||'').split(/[,;\s]+/).map(x=>x.replace(/\D/g,'')).filter(Boolean),ws=String(P(id).w||'').split(/[,;]+/).map(x=>nz(x).trim()).filter(Boolean);
+const hc=codes.find(c=>cs.some(k=>c.startsWith(k.length<=2?k.padStart(2,'0'):k.padStart(4,'0'))));
+const hw=ws.find(w=>new RegExp('(^|[^A-Z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^A-Z0-9]|$)').test(text));return{hc,hw,cs,ws}};
+for(const id of['A1','A2']){if(!emp){add(id,'nd','Falta consultar la empresa en el RUES.');continue}const r=chk(id);
+if(!r.cs.length&&!r.ws.length){add(id,'ok','Sin códigos ni palabras configurados.');continue}
+add(id,r.hc||r.hw?'hit':'ok',r.hc?`El CIIU ${r.hc} está en la lista.`:r.hw?`La razón social o la actividad contiene "${r.hw.toLowerCase()}".`:`CIIU revisados: ${codes.join(', ')||'sin dato'}.`)}}
+/* información financiera */
+{const A=V('f-a'),L=V('f-l'),I=V('f-i');let EQ=V('f-eq');if(EQ==null&&A!=null&&L!=null)EQ=A-L;
+const src=$('f-src').value,tiene=!!src&&(A!=null||I!=null);
+if(tiene)add('F1','ok',`Hay cifras de ${src}.`);
+else if(m==null)add('F1','nd','Falta el monto del pago.');
+else{const base=a30+m,lim=usd(P('F1').usd),nueva=emp?.fm&&emp.fm>new Date(new Date().getFullYear()-1,11,31);
+const por=nueva?`Matriculada el ${fmtD(emp.fm)}, después del último cierre anual`:siisSt==='notfound'?'No aparece en el SIIS':siisSt==='error'?'No se pudo consultar el SIIS':'No se ha consultado el SIIS';
+add('F1',base>lim?'hit':'ok',`${por}. Acumulado 30 días con este pago: ${cop(base)}. Umbral: ${cop(lim)}.`+(base>lim?` Pide ${nueva?'el balance de apertura o estados intermedios':'los estados financieros del último cierre'} firmados por contador, y el RUT.`:''))}
+if(!tiene||m==null)['F2','F3'].forEach(id=>add(id,'nd',m==null?'Falta el monto del pago.':'Sin cifras financieras.'));
+else{if(I==null)add('F2','nd','Faltan los ingresos anuales.');
+else if(I<=0)add('F2','hit','La empresa reporta ingresos en cero.');
+else{const r=(a30+m)/(I/12)*100;add('F2',r>P('F2').pct?'hit':'ok',`Acumulado 30 días con este pago: ${r.toFixed(0)}% del ingreso mensual (${cop(I/12)}).`)}
+add('F3',EQ==null?'nd':EQ<0?'hit':'ok',EQ==null?'Falta el patrimonio.':`Patrimonio: ${cop(EQ)}.`)}}}
 return out}
 
 let last=null;
@@ -411,7 +400,7 @@ const ready=(tipo==='p'?($('p-nd').value.trim()!==''):!!emp)&&V('o-m')!=null;
 $('dec').className='dec '+(ready?(sev>=4?'d4':sev===3?'d3':sev===2?'d2':'d0'):'d1');
 $('dec').innerHTML=ready?`<b>${label}</b><span>${sub}</span>`:`<b>Completa los datos</b><span>${tipo==='p'&&!$('p-nd').value.trim()?'Falta el número de documento.':tipo==='e'&&!emp?'Falta consultar la empresa en el RUES.':'Falta el monto del pago.'} La decisión se calcula con lo que ya hay.</span>`;
 const shown=out.filter(x=>x.on&&(x.st==='hit'||(x.st==='sop')));
-$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="tag ${x.st==='sop'?'t-ok':'t'+SEV[x.act]}">${x.st==='sop'?(/F1[01]/.test(x.id)?'Cubierta con cifras del cliente':'Cubierta con soporte'):esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
+$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="tag ${x.st==='sop'?'t-ok':'t'+SEV[x.act]}">${x.st==='sop'?(x.id==='F1'?'Cubierta con cifras del cliente':'Cubierta con soporte'):(x.act==='Ninguna (solo informar)'?'Informativo':esc(x.act))}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
 const ic={hit:'✕',ok:'✓',nd:'–',sop:'✓'};
 $('allr').innerHTML=out.map(x=>`<div class="chk"><b aria-label="${x.st}">${ic[x.st]}</b><span><b>${x.id} ${esc(x.n)}</b>${x.on?'':' (desactivada)'}${x.det?' · '+esc(x.det):''}</span></div>`).join('');
 last={fecha:new Date().toLocaleString('es-CO'),tipo:tipo==='p'?'Persona':'Empresa',tercero:persona,doc:tipo==='p'?$('p-nd').value.trim():(emp?.nit||''),monto:V('o-m'),decision:ready?label:'Incompleta',reglas:act.map(x=>x.id).join(' ')}}
@@ -423,13 +412,13 @@ $('save').addEventListener('click',()=>{const h=store.get('otc-hist',[]);h.unshi
 /* ---------- configuración ---------- */
 function drawCfg(){$('cfg-trm').value=cfg.gen.trm;$('cfg-tok').value=cfg.gen.tok||'';
 const groups=[...new Set(DEF.map(d=>d.g))];
-$('cfg-rules').innerHTML=groups.map(g=>`<div class="card grp"><h3>${esc(g)}</h3>${DEF.filter(d=>d.g===g).map(d=>{const r=cfg.r[d.id];return`<div class="rule"><div class="nm"><label class="ck"><input type="checkbox" id="on-${d.id}" ${r.on?'checked':''}>${d.id} · ${esc(d.n)}</label><span>${esc(d.why)}</span>${d.sop?'<span>Si el cliente adjunta soporte, la regla se da por cubierta.</span>':''}</div><div style="display:flex;flex-direction:column;gap:10px">${d.p.length?d.p.map(x=>x.opts?`<label>${esc(x.l)}<select id="p-${d.id}-${x.k}">${x.opts.map(([v,t])=>`<option value="${v}" ${String(r.p[x.k])===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${esc(x.l)}<input id="p-${d.id}-${x.k}" inputmode="decimal" value="${esc(r.p[x.k])}"></label>`).join(''):'<span class="note">Sin parámetros: se activa con el resultado de la consulta.</span>'}</div><label>Acción<select id="a-${d.id}">${ACT.map(a=>`<option ${a===r.act?'selected':''}>${a}</option>`).join('')}</select></label></div>`}).join('')}</div>`).join('')}
+$('cfg-rules').innerHTML=groups.map(g=>`<div class="card grp"><h3>${esc(g)}</h3>${DEF.filter(d=>d.g===g).map(d=>{const r=cfg.r[d.id];return`<div class="rule"><div class="nm"><label class="ck"><input type="checkbox" id="on-${d.id}" ${r.on?'checked':''}>${d.id} · ${esc(d.n)}</label><span>${esc(d.why)}</span>${d.sop?'<span>Si el cliente adjunta soporte, la regla se da por cubierta.</span>':''}</div><div style="display:flex;flex-direction:column;gap:10px">${d.p.length?d.p.map(x=>x.list?`<label>${esc(x.l)}<textarea id="p-${d.id}-${x.k}" rows="3">${esc(r.p[x.k])}</textarea></label>`:x.opts?`<label>${esc(x.l)}<select id="p-${d.id}-${x.k}">${x.opts.map(([v,t])=>`<option value="${v}" ${String(r.p[x.k])===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${esc(x.l)}<input id="p-${d.id}-${x.k}" inputmode="decimal" value="${esc(r.p[x.k])}"></label>`).join(''):'<span class="note">Sin parámetros: se activa con el resultado de la consulta.</span>'}</div><label>Acción<select id="a-${d.id}">${ACT.map(a=>`<option ${a===r.act?'selected':''}>${a}</option>`).join('')}</select></label></div>`}).join('')}</div>`).join('')}
 $('v-cfg').addEventListener('input',onCfg);$('v-cfg').addEventListener('change',onCfg);
-function onCfg(e){const id=e.target.id;if(!id||id==='c-txt')return;
+function onCfg(e){const id=e.target.id;if(!id||id==='c-txt')return;if(e.target.tagName==='TEXTAREA'&&!id.startsWith('p-'))return;
 if(id==='cfg-trm'){cfg.gen.trm=num(e.target.value)??0}else if(id==='cfg-tok'){cfg.gen.tok=e.target.value.trim()}
 else if(id.startsWith('on-')){cfg.r[id.slice(3)].on=e.target.checked}
 else if(id.startsWith('a-')){cfg.r[id.slice(2)].act=e.target.value}
-else if(id.startsWith('p-')){const[,rid,k]=id.split('-');const d=DEF.find(x=>x.id===rid).p.find(x=>x.k===k);if(d.opts)cfg.r[rid].p[k]=e.target.value;else{const v=parseFloat(String(e.target.value).replace(/\./g,'').replace(',','.'));if(!isNaN(v))cfg.r[rid].p[k]=d.dec?parseFloat(String(e.target.value).replace(',','.')):v}}
+else if(id.startsWith('p-')){const[,rid,k]=id.split('-');const d=DEF.find(x=>x.id===rid).p.find(x=>x.k===k);if(d.opts||d.list)cfg.r[rid].p[k]=e.target.value;else{const v=parseFloat(String(e.target.value).replace(/\./g,'').replace(',','.'));if(!isNaN(v))cfg.r[rid].p[k]=d.dec?parseFloat(String(e.target.value).replace(',','.')):v}}
 else return;saveCfg();$('c-msg').textContent='Guardado.';run()}
 $('c-rst').addEventListener('click',()=>{cfg=fresh();saveCfg();drawCfg();run();$('c-msg').textContent='Valores iniciales restaurados.'});
 $('c-exp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(cfg,null,1));$('c-msg').textContent='Configuración copiada. Guárdala para compartirla con Cumplimiento.'}catch(e){$('c-msg').textContent='El navegador no permitió copiar.'}});
