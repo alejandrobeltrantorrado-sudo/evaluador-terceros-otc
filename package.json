@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },
+  "dependencies": { "exceljs": "4.4.0" },
   "license": "UNLICENSED",
   "private": true
 }
