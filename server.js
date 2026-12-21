@@ -9,7 +9,10 @@ const UPSTREAM = process.env.RUES_URL || 'https://www.datos.gov.co/resource/c82u
 const TOKEN = process.env.SOCRATA_APP_TOKEN || '';
 const USER = process.env.ACCESS_USER || '';
 const PASS = process.env.ACCESS_PASS || '';
-const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+// Busca la página en public/index.html o, si no existe, en index.html en la raíz del repositorio.
+const PAGE_PATH = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find(p => fs.existsSync(p));
+if (!PAGE_PATH) { console.error('No se encontró index.html: súbelo a la raíz del repositorio o a la carpeta public.'); process.exit(1); }
+const PAGE = fs.readFileSync(PAGE_PATH);
 
 const cache = new Map(); // consulta -> {t, data}
 const hits = new Map();  // ip -> [tiempos]
