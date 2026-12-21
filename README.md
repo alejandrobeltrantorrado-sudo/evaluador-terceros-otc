@@ -12,9 +12,10 @@ Prototipo para evaluar cuentas de terceros antes de habilitar retiros OTC en Bud
 |---|---|
 | `server.js` | Sirve la página y consulta el RUES en `/api/rues` |
 | `public/index.html` | La aplicación |
-| `package.json` | Le dice a Railway cómo arrancar (`npm start`) |
+| `siis.js` | Lee los reportes masivos de la Supersociedades que estén en el repositorio |
+| `package.json` | Le dice a Railway cómo arrancar (`npm start`) e instala `exceljs` para leer Excel |
 
-No usa librerías externas: solo Node 18 o superior.
+Requiere Node 18 o superior. La única librería es `exceljs`, para leer los Excel de la Supersociedades.
 
 ## Variables de entorno en Railway
 
@@ -30,10 +31,23 @@ Railway define `PORT` por su cuenta.
 - `/` — la aplicación
 - `/api/rues?nit=900123456` — búsqueda por NIT (si se escribe con dígito de verificación, reintenta sin él)
 - `/api/rues?q=texto` — búsqueda por razón social
-- `/health` — estado del servidor
+- `/api/siis?nit=900123456` — cifras financieras desde los reportes de la Supersociedades cargados
+- `/health` — estado del servidor, con el número de empresas cargadas de la Supersociedades
 
 ## Límites del prototipo
 
 - El historial y la configuración se guardan en el navegador de quien la usa.
 - El RUES abierto no trae cifras financieras: se escriben a mano.
 - Las consultas se guardan en memoria 10 minutos y hay un límite de 60 por minuto por usuario.
+
+## Reportes de la Supersociedades
+
+El servidor lee al arrancar todos los `.xlsx` que estén en la raíz o en la carpeta `supersociedades`, y reconoce por sus encabezados:
+
+- Estado de situación financiera (formulario 210030): total de activos, total pasivos, patrimonio total.
+- Estado de resultado integral (formulario 310030): ingresos de actividades ordinarias y ganancia.
+- Carátula (formulario 10000): unidad de diligenciamiento (miles de pesos), para convertir a pesos.
+
+Por cada NIT usa el corte más reciente y, si hay varios puntos de entrada, prefiere el individual sobre el separado y el consolidado. Los ingresos de cortes que no son a 31 de diciembre no se usan en las reglas, porque son parciales del año.
+
+Para actualizar: descarga del SIIS los mismos formularios del nuevo año y súbelos al repositorio. Si dos archivos se llaman igual (por ejemplo, de puntos de entrada distintos), cámbiales el nombre antes de subirlos.
