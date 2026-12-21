@@ -20,6 +20,29 @@ loadSiis([__dirname, path.join(__dirname, 'supersociedades')])
   .then(s => { SIIS = s; console.log(`SIIS: ${s.byNit.size} empresas cargadas de ${s.files.length} archivos`); })
   .catch(e => console.error('SIIS: error al cargar', e.message));
 
+// Consulta en línea del SIIS (Supersociedades). Es el mismo servicio que usa su página pública;
+// no es una API documentada, así que puede cambiar sin aviso. Si falla, se usan los Excel cargados.
+const SIIS_URL = process.env.SIIS_URL || 'https://siis.ia.supersociedades.gov.co/siis_backend/api/v1/qr/siis_financieros/_search';
+const PRIO_PUNTO = p => /individual/i.test(p) ? 3 : /separad/i.test(p) ? 2 : 1;
+async function siisLive(nit) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(SIIS_URL, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ size: 50, query: { bool: { must: [{ term: { 'NIT.keyword': nit } }] } } }) });
+    if (!r.ok) throw new Error('El SIIS respondió ' + r.status);
+    const j = await r.json();
+    const hits = (j.hits?.hits || []).map(h => h._source).filter(x => x && x.situacionFinanciera);
+    if (!hits.length) return null;
+    hits.sort((a, b) => String(b.fechaCorte).localeCompare(String(a.fechaCorte)) || PRIO_PUNTO(b.infoEmpresa?.puntoEntrada) - PRIO_PUNTO(a.infoEmpresa?.puntoEntrada));
+    const x = hits[0], sf = x.situacionFinanciera || {}, ri = x.resultadoIntegral || {}, k = v => (v == null || v === '' ? null : Number(v) * 1000); // el SIIS publica en miles de pesos
+    const anual = /-12-31$/.test(x.fechaCorte);
+    return { nit, razon: x.infoEmpresa?.nombreEmpresa || x.nombreEmpresa || '', corte: x.fechaCorte, punto: x.infoEmpresa?.puntoEntrada || '', unidadOriginal: 'MILES DE PESOS',
+      activos: k(sf.activo), pasivos: k(sf.pasivo), patrimonio: k(sf.patrimonio),
+      ingresos: anual ? k(ri.ingreso) : null, ingresosParciales: anual ? null : k(ri.ingreso), ganancia: k(ri.gananciaPerdida),
+      fuente: 'SIIS en línea', cortesDisponibles: [...new Set(hits.map(h => h.fechaCorte))].length };
+  } finally { clearTimeout(t); }
+}
+
 const cache = new Map(); // consulta -> {t, data}
 const hits = new Map();  // ip -> [tiempos]
 const TTL = 10 * 60 * 1000;
@@ -91,9 +114,20 @@ http.createServer(async (req, res) => {
     catch (e) { return send(res, 502, { error: 'No se pudo consultar el RUES: ' + e.message }); }
   }
   if (u.pathname === '/api/siis') {
-    const nit = (u.searchParams.get('nit') || '').replace(/\D/g, '');
-    const rec = SIIS.byNit.get(nit) || (nit.length === 10 ? SIIS.byNit.get(nit.slice(0, 9)) : null);
-    return rec ? send(res, 200, { encontrado: true, ...rec, archivos: SIIS.files.length }) : send(res, 200, { encontrado: false, empresas: SIIS.byNit.size });
+    let nit = (u.searchParams.get('nit') || '').replace(/\D/g, '');
+    if (nit.length < 5 || nit.length > 15) return send(res, 400, { error: 'NIT inválido.' });
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    if (limited(ip)) return send(res, 429, { error: 'Demasiadas consultas. Espera un minuto.' });
+    const ck = 'siis|' + nit, c = cache.get(ck);
+    if (c && Date.now() - c.t < TTL) return send(res, 200, c.data);
+    let live = null, err = '';
+    for (const n of nit.length === 10 ? [nit, nit.slice(0, 9)] : [nit]) {
+      try { live = await siisLive(n); if (live) break; } catch (e) { err = e.message; break; }
+    }
+    const local = SIIS.byNit.get(nit) || (nit.length === 10 ? SIIS.byNit.get(nit.slice(0, 9)) : null);
+    const out = live ? { encontrado: true, ...live } : local ? { encontrado: true, ...local, fuente: 'Excel cargado en el servidor', avisoEnLinea: err || undefined } : { encontrado: false, empresas: SIIS.byNit.size, avisoEnLinea: err || undefined };
+    if (!err) cache.set(ck, { t: Date.now(), data: out });
+    return send(res, 200, out);
   }
   send(res, 404, { error: 'No encontrado' });
 }).listen(PORT, () => console.log('Evaluador OTC en el puerto ' + PORT));
