@@ -31,7 +31,7 @@ Railway define `PORT` por su cuenta.
 - `/` — la aplicación
 - `/api/rues?nit=900123456` — búsqueda por NIT (si se escribe con dígito de verificación, reintenta sin él)
 - `/api/rues?q=texto` — búsqueda por razón social
-- `/api/siis?nit=900123456` — cifras financieras desde los reportes de la Supersociedades cargados
+- `/api/siis?nit=900123456` — cifras financieras de la Supersociedades: primero consulta el SIIS en línea y, si falla, usa los Excel cargados
 - `/health` — estado del servidor, con el número de empresas cargadas de la Supersociedades
 
 ## Límites del prototipo
@@ -40,7 +40,11 @@ Railway define `PORT` por su cuenta.
 - El RUES abierto no trae cifras financieras: se escriben a mano.
 - Las consultas se guardan en memoria 10 minutos y hay un límite de 60 por minuto por usuario.
 
-## Reportes de la Supersociedades
+## Supersociedades en línea
+
+El servidor consulta el mismo servicio que usa la página pública del SIIS (`siis_backend/.../siis_financieros/_search`). No es una API documentada: si la Supersociedades la cambia o la bloquea, el evaluador sigue funcionando con los Excel cargados y con cifras escritas a mano. La URL se puede cambiar con la variable `SIIS_URL`.
+
+## Reportes de la Supersociedades (respaldo)
 
 El servidor lee al arrancar todos los `.xlsx` que estén en la raíz o en la carpeta `supersociedades`, y reconoce por sus encabezados:
 
