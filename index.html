@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluador de terceros OTC</title>
+<meta name="claude:search" content="Prototipo para evaluar cuentas de terceros antes de habilitar retiros OTC. Consulta empresas por NIT en el RUES, simula resultados de listas restrictivas y aplica reglas configurables de prevención de lavado de activos. Tiene pestañas de evaluación, configuración de reglas e historial.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#EFF0F5,#15151c);--card:light-dark(#fff,#20202a);--ink:light-dark(#2C2B38,#ECECF3);--mut:light-dark(#5C5A75,#A9A8BE);--line:light-dark(#D6D5E2,#3A3A48);--blue:light-dark(#3F63EC,#8DA4FF);--ok:light-dark(#1F5E3A,#7FD3A0);--okb:light-dark(#E3F4EA,#1C3426);--warn:light-dark(#7A4B00,#F3C978);--warnb:light-dark(#FFF1D6,#3A2D12);--rev:light-dark(#2A46B0,#A9BBFF);--revb:light-dark(#E4EAFF,#232B4A);--bad:light-dark(#9A241C,#FF9C93);--badb:light-dark(#FBE3E1,#40201E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lato,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0}button,input,select,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#2C2B38;color:#fff;padding:22px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(26px,4vw,38px);font-weight:900}
+header p{margin:6px 0 16px;color:#C9C8DA;max-width:760px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;color:#C9C8DA;padding:12px 18px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:700}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+</style>
+<header><div class="wrap">
+<h1>Evaluador de terceros para retiros OTC</h1>
+<p>Consulta al tercero, aplica tus reglas de prevención de LA/FT y propone una decisión: aprobar, pedir información, retener para revisión o rechazar.</p>
+<nav role="tablist">
+<button role="tab" id="t-eval" aria-selected="true" data-v="eval">Evaluar tercero</button>
+<button role="tab" id="t-cfg" aria-selected="false" data-v="cfg">Configuración de reglas</button>
+<button role="tab" id="t-hist" aria-selected="false" data-v="hist">Historial</button>
+</nav></div></header>
+
+<style>
+main{padding:24px 16px 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px}
+.card+.card{margin-top:20px}
+h2{font-size:21px;font-weight:900}h3{font-size:17px;font-weight:900}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 18px}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
+input,select,textarea{height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px;font-weight:400;color:var(--ink)}
+textarea{height:auto;padding:10px 12px}
+input:not([type=checkbox]),select,textarea{width:100%;max-width:100%}
+label.ck{flex-direction:row;align-items:center;gap:10px;font-weight:400;color:var(--ink);font-size:16px}
+label.ck input{width:22px;height:22px;flex:none}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;min-height:46px;border:1px solid var(--ink);border-radius:10px;background:var(--card);font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.btn{min-height:46px;padding:0 22px;border-radius:24px;border:1px solid var(--ink);background:var(--ink);color:var(--card);font-weight:700;cursor:pointer}
+.btn.o{background:transparent;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.note{font-size:14px;color:var(--mut);margin:0}
+.sim{display:inline-block;font-size:13px;font-weight:700;color:var(--warn);background:var(--warnb);border-radius:10px;padding:2px 10px}
+.msg{border-radius:12px;padding:12px 14px;font-size:15px}
+.msg.bad{background:var(--badb);color:var(--bad)}.msg.info{background:var(--revb);color:var(--rev)}
+.hidden{display:none!important}
+</style>
+<main><div class="wrap">
+
+<section id="v-eval" class="grid">
+<div>
+<div class="card">
+<h2>1. Tercero</h2>
+<div class="seg"><button id="tp-p" aria-pressed="true">Persona</button><button id="tp-e" aria-pressed="false">Empresa</button></div>
+
+<div id="box-p" class="f2">
+<label>Nombre completo<input id="p-nom" placeholder="Como aparece en el documento"></label>
+<label>Tipo de documento<select id="p-td"><option>Cédula de ciudadanía</option><option>Cédula de extranjería</option><option>Pasaporte</option><option>PPT</option></select></label>
+<label>Número de documento<input id="p-nd" inputmode="numeric"></label>
+</div>
+
+<div id="box-e" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+<div class="row"><label style="flex:1 1 260px">NIT (sin dígito de verificación) o razón social<input id="e-q" placeholder="Ej: 900123456"></label><button class="btn" id="e-go">Consultar en el RUES</button><button class="btn o" id="e-demo">Usar ejemplo</button></div>
+<div id="e-msg"></div>
+<div id="e-list"></div>
+<div id="e-res"></div>
+<label>Documento del representante legal (del certificado de existencia)<input id="e-rld" inputmode="numeric" placeholder="Se usa para la consulta en listas"></label>
+</div>
+</div>
+
+<div class="card">
+<h2>2. Consulta en listas <span class="sim">Simulado</span></h2>
+<p class="note">Mientras se conecta Compliance Tracker, elige un resultado de ejemplo para ver cómo responde la lógica.</p>
+<div class="f2">
+<label id="lb-ct1">Resultado del titular<select id="ct1"></select></label>
+<label id="lb-ct2" class="hidden">Resultado de los representantes legales<select id="ct2"></select></label>
+</div>
+</div>
+
+<div id="card-fin" class="card hidden">
+<h2>3. Perfil financiero de la empresa</h2>
+<p class="note">El dataset abierto del RUES no trae cifras financieras. Escríbelas desde Supersociedades (SIIS), el formulario de renovación del RUES o estados financieros del cliente. Montos en pesos.</p>
+<div class="f2">
+<label>Fuente<select id="f-src"><option value="">Sin datos</option><option>Supersociedades (SIIS)</option><option>RUES (renovación)</option><option>Estados financieros del cliente</option></select></label>
+<label>Año de corte<input id="f-y" inputmode="numeric" placeholder="Ej: 2025"></label>
+<label>Activos totales<input id="f-a" inputmode="numeric"></label>
+<label>Pasivos totales<input id="f-l" inputmode="numeric"></label>
+<label>Patrimonio (vacío = activos − pasivos)<input id="f-eq" inputmode="numeric"></label>
+<label>Ingresos de la actividad ordinaria (anual)<input id="f-i" inputmode="numeric"></label>
+</div>
+</div>
+
+<div class="card">
+<h2 id="h-op">3. Operación y comportamiento</h2>
+<p class="note">Montos en pesos. Los acumulados suman lo que todos los clientes de Buda le han pagado a este tercero, sin contar este pago.</p>
+<div class="f2">
+<label>Relación declarada<select id="o-rel"><option>Contraparte de compra o venta de cripto</option><option>Proveedor</option><option>Empleado o contratista</option><option>Otro</option></select></label>
+<label>Monto de este pago<input id="o-m" inputmode="numeric"></label>
+<label>Acumulado últimos 30 días<input id="o-30" inputmode="numeric" value="0"></label>
+<label>Acumulado últimos 12 meses<input id="o-365" inputmode="numeric" value="0"></label>
+<label>Pagos a este tercero en 24 horas<input id="o-n24" inputmode="numeric" value="0"></label>
+<label>Horas desde que se habilitó la cuenta<input id="o-h" inputmode="numeric" placeholder="Ej: 72"></label>
+<label>Cuentas nuevas registradas hoy por el cliente<input id="o-new" inputmode="numeric" value="1"></label>
+<label>Clientes de Buda que tienen inscrito este tercero<input id="o-cl" inputmode="numeric" value="1"></label>
+</div>
+<label class="ck"><input type="checkbox" id="o-sop">El cliente adjuntó soporte (ID de la transacción cripto o factura)</label>
+</div>
+</div>
+
+<style>
+.res{position:sticky;top:16px}
+.dec{border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:4px}
+.dec b{font-size:28px;font-weight:900;line-height:1.1}
+.d0{background:var(--okb);color:var(--ok)}.d1{background:var(--revb);color:var(--rev)}.d2{background:var(--warnb);color:var(--warn)}.d3{background:var(--warnb);color:var(--warn)}.d4{background:var(--badb);color:var(--bad)}
+.hit{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:4px}
+.hit .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;font-weight:700}
+.chip{font-size:13px;font-weight:700;border-radius:10px;padding:2px 10px;white-space:nowrap;height:max-content}
+.why{font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+@media(max-width:900px){.res{position:static}}
+</style>
+<aside class="res"><div class="card">
+<h2>Decisión propuesta</h2>
+<div id="dec" class="dec d0"><b>Completa los datos</b><span>La evaluación se actualiza mientras escribes.</span></div>
+<div id="hits"></div>
+<details><summary>Todas las reglas revisadas</summary><div id="allr"></div></details>
+<div class="row"><button class="btn" id="save">Guardar en historial</button><button class="btn o" id="copy">Copiar resumen</button></div>
+<p id="cmsg" class="note"></p>
+</div></aside>
+</section>
+
+<style>
+.grp{display:flex;flex-direction:column}
+.rule{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:10px 16px;padding:16px 0;border-top:1px solid var(--line);align-items:start}
+.rule .nm{display:flex;flex-direction:column;gap:4px}
+.rule .nm span{font-size:14px;color:var(--mut)}
+.rule .nm label.ck{font-weight:700;font-size:16px}
+@media(max-width:760px){.rule{grid-template-columns:minmax(0,1fr)}}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-end}
+</style>
+<section id="v-cfg" class="hidden">
+<div class="card">
+<div class="top"><div><h2>Configuración de reglas</h2><p class="note">Los cambios se guardan en este navegador y se aplican al instante. Los valores iniciales son una propuesta para calibrar con Cumplimiento.</p></div>
+<div class="row"><button class="btn o" id="c-exp">Copiar configuración</button><button class="btn o" id="c-imp">Pegar configuración</button><button class="btn o" id="c-rst">Restaurar valores iniciales</button></div></div>
+<div id="c-impbox" class="hidden" style="display:flex;flex-direction:column;gap:10px"><textarea id="c-txt" rows="5" aria-label="Configuración en JSON"></textarea><div class="row"><button class="btn" id="c-apply">Aplicar</button><button class="btn o" id="c-cancel">Cancelar</button></div></div>
+<p id="c-msg" class="note"></p>
+<div class="f2">
+<label>TRM para convertir umbrales en dólares<input id="cfg-trm" inputmode="numeric"></label>
+<label>App token de datos.gov.co (opcional)<input id="cfg-tok" placeholder="Evita límites de consultas"></label>
+</div>
+<p class="note">La TRM inicial es un valor de ejemplo: actualízala con la vigente.</p>
+</div>
+<div id="cfg-rules"></div>
+</section>
+
+<section id="v-hist" class="hidden">
+<div class="card">
+<div class="top"><h2>Historial de evaluaciones</h2><div class="row"><button class="btn o" id="h-csv">Copiar como CSV</button><button class="btn o" id="h-clr">Borrar historial</button></div></div>
+<p class="note">Se guarda solo en este navegador. Para auditoría, el sistema final debe guardarlo en la base de Buda.</p>
+<p id="h-msg" class="note"></p>
+<div class="scroll"><table id="h-t" style="width:100%;border-collapse:collapse;font-size:15px"></table></div>
+</div>
+</section>
+
+</div></main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const d=String(v??'').replace(/[^\d-]/g,'');return d===''||d==='-'?null:Number(d)};
+const cop=n=>n==null?'—':'$ '+Math.round(n).toLocaleString('es-CO');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- acciones ---------- */
+const ACT=['Ninguna (solo informar)','Pedir información','Retener para revisión','Rechazar'];
+const SEV={'Ninguna (solo informar)':1,'Pedir información':2,'Retener para revisión':3,'Rechazar':4};
+const CHIP={1:'d1',2:'d2',3:'d3',4:'d4'};
+
+/* ---------- reglas por defecto ---------- */
+const DEF=[
+{g:'Listas y antecedentes',id:'L1',n:'Coincidencia en lista vinculante',why:'Las listas vinculantes para Colombia (como las del Consejo de Seguridad de la ONU) impiden operar con la persona o empresa.',act:'Rechazar',p:[]},
+{g:'Listas y antecedentes',id:'L2',n:'Coincidencia en otras listas restrictivas',why:'Indica exposición a delitos fuente de LA/FT. Requiere análisis antes de operar.',act:'Retener para revisión',p:[]},
+{g:'Listas y antecedentes',id:'L3',n:'Persona expuesta políticamente (PEP)',why:'Los PEP exigen debida diligencia intensificada y aprobación de un nivel superior.',act:'Retener para revisión',p:[]},
+{g:'Listas y antecedentes',id:'L4',n:'Coincidencia solo por nombre (posible homónimo)',why:'Hay que descartar que sea la misma persona antes de habilitar.',act:'Pedir información',p:[]},
+{g:'Listas y antecedentes',id:'L5',n:'La consulta en listas no respondió',why:'Sin consulta no hay verificación: no se habilita hasta tener respuesta.',act:'Retener para revisión',p:[]},
+{g:'Comportamiento transaccional',id:'T1',n:'Cupo inicial de una cuenta recién habilitada',why:'Limita el daño si la cuenta resultó ser una cuenta de paso o un fraude.',act:'Retener para revisión',p:[{k:'h',l:'Horas del periodo inicial',v:24},{k:'usd',l:'Cupo en USD',v:3000}]},
+{g:'Comportamiento transaccional',id:'T2',n:'Pago único alto',why:'Montos altos requieren soporte de la operación que lo origina.',act:'Pedir información',sop:true,p:[{k:'usd',l:'Monto en USD',v:10000}]},
+{g:'Comportamiento transaccional',id:'T3',n:'Acumulado de 30 días (nivel 2)',why:'Mide el total que recibe el tercero, aunque se divida en pagos pequeños.',act:'Pedir información',sop:true,p:[{k:'usd',l:'Acumulado en USD',v:30000}]},
+{g:'Comportamiento transaccional',id:'T4',n:'Acumulado de 30 días (nivel 3)',why:'Concentración alta de recursos en un solo tercero: requiere debida diligencia reforzada.',act:'Retener para revisión',p:[{k:'usd',l:'Acumulado en USD',v:50000}]},
+{g:'Comportamiento transaccional',id:'T5',n:'Muchos pagos al mismo tercero en 24 horas',why:'Señal de fraccionamiento para evitar los umbrales de monto.',act:'Retener para revisión',p:[{k:'n',l:'Máximo de pagos en 24 h',v:20}]},
+{g:'Comportamiento transaccional',id:'T6',n:'Tercero inscrito por varios clientes',why:'Una misma cuenta que recibe de muchos clientes puede ser una cuenta recolectora.',act:'Retener para revisión',p:[{k:'n',l:'Clientes a partir de los cuales alerta',v:2}]},
+{g:'Comportamiento transaccional',id:'T7',n:'Muchas cuentas nuevas en un día',why:'Registrar muchos terceros de golpe es atípico y puede indicar uso de la cuenta por otros.',act:'Retener para revisión',p:[{k:'n',l:'Máximo de cuentas nuevas por día',v:20}]},
+{g:'Comportamiento transaccional',id:'T8',n:'Relación "Otro" con monto relevante',why:'Sin un propósito claro, el pago no se puede explicar frente al perfil del cliente.',act:'Pedir información',p:[{k:'usd',l:'Desde qué monto en USD',v:3000}]},
+{g:'Empresa: registro mercantil (RUES)',id:'E1',n:'La empresa no aparece en el RUES',why:'No se puede verificar que la empresa exista.',act:'Pedir información',p:[]},
+{g:'Empresa: registro mercantil (RUES)',id:'E2',n:'Matrícula cancelada, en liquidación o inactiva',why:'Una empresa que no opera no debería recibir pagos comerciales.',act:'Rechazar',p:[]},
+{g:'Empresa: registro mercantil (RUES)',id:'E3',n:'Matrícula sin renovar',why:'No renovar es señal de una empresa sin actividad real.',act:'Retener para revisión',p:[{k:'y',l:'Años de atraso permitidos',v:1}]},
+{g:'Empresa: registro mercantil (RUES)',id:'E4',n:'Empresa recién constituida',why:'Las empresas nuevas que mueven montos altos encajan en la tipología de empresas de fachada.',act:'Retener para revisión',p:[{k:'m',l:'Antigüedad mínima en meses',v:6}]},
+{g:'Empresa: coherencia financiera',id:'F1',n:'Sin perfil financiero o corte antiguo',why:'Sin cifras no se puede medir la coherencia. Por defecto solo informa, para no castigar la falta de dato.',act:'Ninguna (solo informar)',p:[{k:'m',l:'Antigüedad máxima del corte en meses',v:18}]},
+{g:'Empresa: coherencia financiera',id:'F2',n:'Activos frente al monto',why:'Si la empresa recibe mucho más de lo que su tamaño sugiere, puede ser una empresa de papel.',act:'Pedir información',p:[{k:'f',l:'Activos mínimos (veces el monto)',v:0.5,dec:true},{k:'b',l:'Monto que se compara',v:'30',opts:[['1','Este pago'],['30','Acumulado 30 días + este pago']]}]},
+{g:'Empresa: coherencia financiera',id:'F3',n:'Patrimonio mínimo frente al monto',why:'Opcional. Exige que la empresa tenga respaldo propio frente a lo que recibe.',act:'Pedir información',off:true,p:[{k:'f',l:'Patrimonio mínimo (veces el monto)',v:0.2,dec:true}]},
+{g:'Empresa: coherencia financiera',id:'F4',n:'Patrimonio negativo',why:'Una empresa en quiebra técnica que recibe flujos relevantes requiere explicación.',act:'Retener para revisión',p:[]},
+{g:'Empresa: coherencia financiera',id:'F5',n:'Endeudamiento alto',why:'Pasivos muy altos frente a activos indican fragilidad o información poco confiable.',act:'Retener para revisión',p:[{k:'pct',l:'Pasivos / activos máximo (%)',v:90}]},
+{g:'Empresa: coherencia financiera',id:'F6',n:'Pagos de 30 días frente al ingreso mensual (soporte)',why:'Compara lo que recibe con lo que la empresa dice vender.',act:'Pedir información',p:[{k:'pct',l:'% del ingreso mensual',v:30}]},
+{g:'Empresa: coherencia financiera',id:'F7',n:'Pagos de 30 días frente al ingreso mensual (alto)',why:'Recibir más que su ingreso mensual en un mes no es coherente con la operación declarada.',act:'Retener para revisión',p:[{k:'pct',l:'% del ingreso mensual',v:100}]},
+{g:'Empresa: coherencia financiera',id:'F8',n:'Pagos de 12 meses frente al ingreso anual',why:'Buda no debería explicar una parte desproporcionada de lo que factura la empresa.',act:'Retener para revisión',p:[{k:'pct',l:'% del ingreso anual',v:50}]},
+{g:'Empresa: coherencia financiera',id:'F9',n:'Empresa sin ingresos que recibe pagos',why:'Ingresos en cero y pagos relevantes es la señal típica de una empresa de fachada.',act:'Retener para revisión',p:[{k:'usd',l:'Desde qué monto en USD',v:3000}]}
+];
+const DEF_GEN={trm:4000,tok:''};
+
+let cfg=store.get('otc-cfg',null);
+const fresh=()=>({gen:{...DEF_GEN},r:Object.fromEntries(DEF.map(d=>[d.id,{on:!d.off,act:d.act,p:Object.fromEntries(d.p.map(x=>[x.k,x.v]))}]))});
+const merge=c=>{const f=fresh();if(!c)return f;f.gen={...f.gen,...(c.gen||{})};for(const id in f.r)if(c.r&&c.r[id])f.r[id]={...f.r[id],...c.r[id],p:{...f.r[id].p,...(c.r[id].p||{})}};return f};
+cfg=merge(cfg);
+const saveCfg=()=>store.set('otc-cfg',cfg);
+
+/* ---------- pestañas ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['eval','cfg','hist'].forEach(v=>$('v-'+v).classList.toggle('hidden',v!==b.dataset.v));if(b.dataset.v==='hist')drawHist()}));
+
+/* ---------- Compliance Tracker simulado ---------- */
+const CT=['Sin coincidencias','Coincidencia solo por nombre','PEP','Coincidencia en otras listas restrictivas','Coincidencia en lista vinculante','La consulta no respondió'];
+['ct1','ct2'].forEach(i=>$(i).innerHTML=CT.map(o=>`<option>${o}</option>`).join(''));
+
+/* ---------- tipo de tercero ---------- */
+let tipo='p';
+const setTipo=t=>{tipo=t;$('tp-p').setAttribute('aria-pressed',t==='p');$('tp-e').setAttribute('aria-pressed',t==='e');$('box-p').classList.toggle('hidden',t!=='p');$('box-e').classList.toggle('hidden',t!=='e');$('card-fin').classList.toggle('hidden',t!=='e');$('lb-ct2').classList.toggle('hidden',t!=='e');$('lb-ct1').firstChild.textContent=t==='e'?'Resultado de la empresa':'Resultado del titular';$('h-op').textContent=(t==='e'?'4':'3')+'. Operación y comportamiento';run()};
+$('tp-p').addEventListener('click',()=>setTipo('p'));$('tp-e').addEventListener('click',()=>setTipo('e'));
+
+/* ---------- RUES ---------- */
+const API='https://www.datos.gov.co/resource/c82u-588k.json';
+let rows=[],emp=null,ruesQ=false;
+const pick=(r,names,re)=>{for(const n of names)if(r[n]!=null&&r[n]!=='')return r[n];if(re){const k=Object.keys(r).find(k=>re.test(k)&&r[k]!=='');if(k)return r[k]}return ''};
+const pdate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{4})(\d{2})(\d{2})$/)||s.match(/^(\d{4})-(\d{2})-(\d{2})/)||null;if(m)return new Date(+m[1],+m[2]-1,+m[3]);m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return new Date(+m[3],+m[2]-1,+m[1]);return null};
+const fmtD=d=>d?d.toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'numeric'}):'—';
+const norm=r=>{const fm=pdate(pick(r,['fecha_matricula'],/fecha.*matric/));const fr=pdate(pick(r,['fecha_renovacion','fecha_ultima_renovacion'],/fecha.*renov/));let ar=num(pick(r,['ultimo_ano_renovado','ano_renovacion','ultimo_a_o_renovado'],/a(n|ñ|_)?o.*renov|renov.*a(n|ñ)o/));if(ar==null&&fr)ar=fr.getFullYear();
+return{razon:pick(r,['razon_social','nombre'],/razon|nombre/),nit:pick(r,['nit','numero_identificacion'],/^nit|identific/),dv:pick(r,['digito_verificacion','dv'],/digito/),estado:String(pick(r,['estado_matricula'],/estado/)).toUpperCase(),fm,fr,ar,org:pick(r,['organizacion_juridica','tipo_sociedad','organizacion'],/organiz|sociedad/),cat:pick(r,['categoria_matricula'],/categor/),ciiu:pick(r,['cod_ciiu_act_econ_pri'],/ciiu/),rep:pick(r,['representante_legal'],/represent/),camara:pick(r,['camara_comercio','codigo_camara'],/camara/),mat:pick(r,['matricula'],/^matric/),raw:r}};
+const msg=(h,k)=>{$('e-msg').innerHTML=h?`<div class="msg ${k||'info'}">${h}</div>`:''};
+const SERVER=location.protocol.startsWith('http')&&!/claude|anthropic/.test(location.hostname);
+async function q(url){const t=cfg.gen.tok?.trim();const u=url+(t?'&$$app_token='+encodeURIComponent(t):'');const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function viaServer(p){const r=await fetch('/api/rues?'+p);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j.rows||[]}
+async function rues(){const s=$('e-q').value.trim();if(!s){msg('Escribe un NIT o una razón social.','bad');return}
+msg('Consultando el RUES en datos.gov.co…');$('e-list').innerHTML='';emp=null;ruesQ=false;renderEmp();
+const d=s.replace(/\D/g,'');const isNit=d.length>=6&&d.length===s.replace(/[\s.\-]/g,'').length;
+try{rows=[];
+if(SERVER){rows=await viaServer(isNit?'nit='+d:'q='+encodeURIComponent(s))}
+else{let urls=[];if(isNit){urls.push(`${API}?nit=${d}&$limit=50`);if(d.length===10)urls.push(`${API}?nit=${d.slice(0,9)}&$limit=50`)}else{const w=`upper(razon_social) like '%${s.toUpperCase().replace(/'/g,"''")}%'`;urls.push(`${API}?$where=${encodeURIComponent(w)}&$limit=25&$order=razon_social`)}
+for(const u of urls){rows=await q(u);if(rows.length)break}}
+ruesQ=true;
+if(!rows.length){msg('El RUES no devolvió resultados para esta búsqueda. Revisa el NIT sin dígito de verificación, o busca por razón social.','bad');run();return}
+rows=rows.map(norm).sort((a,b)=>(b.estado==='ACTIVA')-(a.estado==='ACTIVA')||(b.ar||0)-(a.ar||0));
+msg(`El RUES devolvió ${rows.length} registro${rows.length>1?'s':''}. Elige el que corresponde.`);listRows();choose(0)}
+catch(e){ruesQ=false;msg(`No se pudo consultar el RUES (${esc(e.message)}). Si estás viendo esta página dentro de Claude, ese entorno bloquea conexiones externas: usa la versión en Railway. También puedes usar el ejemplo.`,'bad');run()}}
+const listRows=()=>{$('e-list').innerHTML=rows.length>1?`<label>Registros encontrados<select id="e-sel">${rows.map((r,i)=>`<option value="${i}">${esc(r.razon)} · NIT ${esc(r.nit)} · ${esc(r.estado||'sin estado')}</option>`).join('')}</select></label>`:'';const s=$('e-sel');if(s)s.addEventListener('change',()=>choose(+s.value))};
+const choose=i=>{emp=rows[i];renderEmp();run()};
+const kv=(k,v)=>`<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--mut)">${k}</span><b style="font-weight:700">${esc(v||'—')}</b></div>`;
+function renderEmp(){if(!emp){$('e-res').innerHTML='';return}const e=emp;
+$('e-res').innerHTML=`<div style="background:var(--bg);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="note">Resultado del RUES${e.demo?' · <span class="sim">Ejemplo</span>':''}</span><h3 style="margin-top:4px">${esc(e.razon)}</h3></div><span class="chip ${e.estado==='ACTIVA'?'d0':'d4'}">${esc(e.estado||'Sin estado')}</span></div>
+<div class="f2">${kv('NIT',e.nit+(e.dv?'-'+e.dv:''))}${kv('Fecha de matrícula',fmtD(e.fm))}${kv('Último año renovado',e.ar??'')}${kv('Organización jurídica',e.org)}${kv('Categoría',e.cat)}${kv('CIIU principal',e.ciiu)}${kv('Representante legal',e.rep)}${kv('Cámara / matrícula',[e.camara,e.mat].filter(Boolean).join(' · '))}</div>
+<details><summary>Ver todos los campos que devolvió el RUES</summary><div class="scroll"><table style="font-size:14px;border-collapse:collapse;width:100%">${Object.entries(e.raw).map(([k,v])=>`<tr><td style="padding:4px 10px 4px 0;color:var(--mut)">${esc(k)}</td><td style="padding:4px 0">${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table></div></details></div>`}
+$('e-go').addEventListener('click',rues);$('e-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rues()}});
+$('e-demo').addEventListener('click',()=>{rows=[norm({razon_social:'COMERCIAL ANDINA SAS (EJEMPLO)',nit:'900000000',digito_verificacion:'1',estado_matricula:'ACTIVA',fecha_matricula:'20240410',ultimo_ano_renovado:String(new Date().getFullYear()-1),organizacion_juridica:'SOCIEDAD POR ACCIONES SIMPLIFICADA',categoria_matricula:'SOCIEDAD O PERSONA JURIDICA PRINCIPAL O ESAL',cod_ciiu_act_econ_pri:'4690',representante_legal:'MARIA PEREZ (EJEMPLO)'})];rows[0].demo=true;ruesQ=true;msg('Registro de ejemplo, no es una consulta real.');listRows();choose(0)});
+
+/* ---------- evaluación ---------- */
+const V=i=>num($(i).value);
+function evaluate(){const g=cfg.gen,trm=num(g.trm)||0,usd=x=>x*trm;const R=cfg.r,out=[];
+const add=(id,st,det)=>{const d=DEF.find(x=>x.id===id),r=R[id];out.push({id,n:d.n,why:d.why,g:d.g,st,det,act:r.act,on:r.on})};
+const m=V('o-m'),a30=V('o-30')||0,a365=V('o-365')||0,soporte=$('o-sop').checked;
+/* listas */
+const cts=[$('ct1').value].concat(tipo==='e'?[$('ct2').value]:[]);
+const has=t=>cts.includes(t);
+add('L1',has('Coincidencia en lista vinculante')?'hit':'ok','');
+add('L2',has('Coincidencia en otras listas restrictivas')?'hit':'ok','');
+add('L3',has('PEP')?'hit':'ok','');
+add('L4',has('Coincidencia solo por nombre')?'hit':'ok','');
+add('L5',has('La consulta no respondió')?'hit':'ok','');
+/* transaccional */
+const P=id=>R[id].p;
+if(m==null){['T1','T2','T3','T4','T8'].forEach(id=>add(id,'nd','Falta el monto del pago.'))}else{
+const tot30=a30+m;
+add('T1',V('o-h')==null?'nd':V('o-h')<P('T1').h&&tot30>usd(P('T1').usd)?'hit':'ok',V('o-h')==null?'Falta saber hace cuántas horas se habilitó la cuenta.':`Recibido en el periodo inicial con este pago: ${cop(tot30)}. Cupo: ${cop(usd(P('T1').usd))}.`);
+const t2=m>usd(P('T2').usd);add('T2',t2?(soporte?'sop':'hit'):'ok',`Pago: ${cop(m)}. Umbral: ${cop(usd(P('T2').usd))}.`);
+const t3=tot30>usd(P('T3').usd);add('T3',t3?(soporte?'sop':'hit'):'ok',`Acumulado 30 días con este pago: ${cop(tot30)}. Umbral: ${cop(usd(P('T3').usd))}.`);
+add('T4',tot30>usd(P('T4').usd)?'hit':'ok',`Acumulado 30 días con este pago: ${cop(tot30)}. Umbral: ${cop(usd(P('T4').usd))}.`);
+add('T8',$('o-rel').value==='Otro'&&m>=usd(P('T8').usd)?'hit':'ok','');}
+add('T5',((V('o-n24')||0)+1)>P('T5').n?'hit':'ok',`Pagos en 24 h contando este: ${(V('o-n24')||0)+1}. Máximo: ${P('T5').n}.`);
+add('T6',(V('o-cl')||0)>=P('T6').n?'hit':'ok',`Clientes con este tercero: ${V('o-cl')||0}.`);
+add('T7',(V('o-new')||0)>P('T7').n?'hit':'ok',`Cuentas nuevas hoy: ${V('o-new')||0}. Máximo: ${P('T7').n}.`);
+/* empresa */
+if(tipo==='e'){
+if(!ruesQ){['E1','E2','E3','E4'].forEach(id=>add(id,'nd','Falta consultar el RUES.'))}
+else if(!emp){add('E1','hit','Sin resultados en el RUES.');['E2','E3','E4'].forEach(id=>add(id,'nd','Sin registro.'))}
+else{add('E1','ok','');const act=emp.estado==='ACTIVA';add('E2',act?'ok':'hit',`Estado: ${emp.estado||'sin dato'}.`);
+const y=new Date().getFullYear();add('E3',emp.ar==null?'nd':(y-emp.ar>P('E3').y?'hit':'ok'),emp.ar==null?'El RUES no trajo el año de renovación.':`Último año renovado: ${emp.ar}.`);
+if(emp.fm){const meses=(Date.now()-emp.fm)/2629800000;add('E4',meses<P('E4').m?'hit':'ok',`Antigüedad: ${Math.floor(meses)} meses.`)}else add('E4','nd','El RUES no trajo la fecha de matrícula.')}
+/* financiera */
+const A=V('f-a'),L=V('f-l'),I=V('f-i'),Y=V('f-y');let EQ=V('f-eq');if(EQ==null&&A!=null&&L!=null)EQ=A-L;
+const src=$('f-src').value;const edad=Y?(Date.now()-new Date(Y,11,31))/2629800000:null;
+const sinPerfil=!src||A==null&&I==null;const viejo=Y&&edad>P('F1').m;
+add('F1',sinPerfil||viejo||!Y?'hit':'ok',sinPerfil?'No hay cifras financieras.':!Y?'Falta el año de corte.':`Corte ${Y}.`);
+const usable=!sinPerfil&&!viejo;
+if(!usable||m==null){['F2','F3','F4','F5','F6','F7','F8','F9'].forEach(id=>add(id,'nd',m==null?'Falta el monto del pago.':'Sin perfil financiero vigente.'))}else{
+const base=P('F2').b==='1'?m:a30+m;
+add('F2',A==null?'nd':(A<P('F2').f*base?'hit':'ok'),A==null?'Faltan los activos.':`Activos: ${cop(A)}. Mínimo: ${cop(P('F2').f*base)} (${P('F2').f} × ${cop(base)}).`);
+add('F3',EQ==null?'nd':(EQ<P('F3').f*(a30+m)?'hit':'ok'),EQ==null?'Falta el patrimonio.':`Patrimonio: ${cop(EQ)}. Mínimo: ${cop(P('F3').f*(a30+m))}.`);
+add('F4',EQ==null?'nd':(EQ<0?'hit':'ok'),EQ==null?'Falta el patrimonio.':`Patrimonio: ${cop(EQ)}.`);
+add('F5',A&&L!=null?(L/A*100>P('F5').pct?'hit':'ok'):'nd',A&&L!=null?`Pasivos / activos: ${(L/A*100).toFixed(0)}%.`:'Faltan activos o pasivos.');
+const im=I!=null?I/12:null,r30=im?((a30+m)/im*100):null;
+add('F6',I==null?'nd':I===0?'nd':(r30>P('F6').pct&&r30<=P('F7').pct?'hit':'ok'),I?`Pagos 30 días: ${r30.toFixed(0)}% del ingreso mensual (${cop(im)}).`:'Sin ingresos reportados.');
+add('F7',I==null||I===0?'nd':(r30>P('F7').pct?'hit':'ok'),I?`Pagos 30 días: ${r30.toFixed(0)}% del ingreso mensual.`:'Sin ingresos reportados.');
+add('F8',I==null||I===0?'nd':((a365+m)/I*100>P('F8').pct?'hit':'ok'),I?`Pagos 12 meses: ${((a365+m)/I*100).toFixed(0)}% del ingreso anual.`:'Sin ingresos reportados.');
+add('F9',I===0&&m>=usd(P('F9').usd)?'hit':I===0?'ok':'nd',I===0?'La empresa reporta ingresos en cero.':'Aplica solo si los ingresos son cero.');}}
+return out}
+
+let last=null;
+function run(){const out=evaluate();const act=out.filter(x=>x.on&&x.st==='hit');
+let sev=0;act.forEach(x=>sev=Math.max(sev,SEV[x.act]));
+const persona=tipo==='p'?$('p-nom').value.trim():(emp?.razon||'');
+const label=sev>=4?'Rechazar':sev===3?'Retener para revisión':sev===2?'Pedir información':'Aprobar';
+const sub=sev>=4?'Hay una causa que impide operar con este tercero.':sev===3?'Cumplimiento debe revisar el caso antes de habilitar o pagar.':sev===2?'Falta soporte o información para continuar.':'No se activó ninguna regla que bloquee la operación.';
+const ready=(tipo==='p'?($('p-nd').value.trim()!==''):!!emp)&&V('o-m')!=null;
+$('dec').className='dec '+(ready?(sev>=4?'d4':sev===3?'d3':sev===2?'d2':'d0'):'d1');
+$('dec').innerHTML=ready?`<b>${label}</b><span>${sub}</span>`:`<b>Completa los datos</b><span>${tipo==='p'&&!$('p-nd').value.trim()?'Falta el número de documento.':tipo==='e'&&!emp?'Falta consultar la empresa en el RUES.':'Falta el monto del pago.'} La decisión se calcula con lo que ya hay.</span>`;
+const shown=out.filter(x=>x.on&&(x.st==='hit'||(x.st==='sop')));
+$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="chip ${x.st==='sop'?'d0':CHIP[SEV[x.act]]}">${x.st==='sop'?'Cubierta con soporte':esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
+const ic={hit:'✕',ok:'✓',nd:'–',sop:'✓'};
+$('allr').innerHTML=out.map(x=>`<div class="chk"><b aria-label="${x.st}">${ic[x.st]}</b><span><b>${x.id} ${esc(x.n)}</b>${x.on?'':' (desactivada)'}${x.det?' · '+esc(x.det):''}</span></div>`).join('');
+last={fecha:new Date().toLocaleString('es-CO'),tipo:tipo==='p'?'Persona':'Empresa',tercero:persona,doc:tipo==='p'?$('p-nd').value.trim():(emp?.nit||''),monto:V('o-m'),decision:ready?label:'Incompleta',reglas:act.map(x=>x.id).join(' ')}}
+document.addEventListener('input',e=>{if(e.target.closest('#v-eval'))run()});document.addEventListener('change',e=>{if(e.target.closest('#v-eval'))run()});
+
+$('copy').addEventListener('click',async()=>{const out=evaluate().filter(x=>x.on&&x.st==='hit');const t=`Evaluación de tercero OTC — ${last.fecha}\nTercero: ${last.tercero||'—'} (${last.tipo}, ${last.doc||'sin documento'})\nMonto: ${cop(last.monto)}\nDecisión propuesta: ${last.decision}\nReglas activadas:\n${out.map(x=>`- ${x.id} ${x.n}: ${x.act}${x.det?' ('+x.det+')':''}`).join('\n')||'- Ninguna'}\nNota: resultado de listas simulado.`;try{await navigator.clipboard.writeText(t);$('cmsg').textContent='Resumen copiado.'}catch(e){$('cmsg').textContent='El navegador no permitió copiar.'}});
+$('save').addEventListener('click',()=>{const h=store.get('otc-hist',[]);h.unshift(last);store.set('otc-hist',h.slice(0,500));$('cmsg').textContent='Guardado en el historial.'});
+
+/* ---------- configuración ---------- */
+function drawCfg(){$('cfg-trm').value=cfg.gen.trm;$('cfg-tok').value=cfg.gen.tok||'';
+const groups=[...new Set(DEF.map(d=>d.g))];
+$('cfg-rules').innerHTML=groups.map(g=>`<div class="card grp"><h3>${esc(g)}</h3>${DEF.filter(d=>d.g===g).map(d=>{const r=cfg.r[d.id];return`<div class="rule"><div class="nm"><label class="ck"><input type="checkbox" id="on-${d.id}" ${r.on?'checked':''}>${d.id} · ${esc(d.n)}</label><span>${esc(d.why)}</span>${d.sop?'<span>Si el cliente adjunta soporte, la regla se da por cubierta.</span>':''}</div><div style="display:flex;flex-direction:column;gap:10px">${d.p.length?d.p.map(x=>x.opts?`<label>${esc(x.l)}<select id="p-${d.id}-${x.k}">${x.opts.map(([v,t])=>`<option value="${v}" ${String(r.p[x.k])===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${esc(x.l)}<input id="p-${d.id}-${x.k}" inputmode="decimal" value="${esc(r.p[x.k])}"></label>`).join(''):'<span class="note">Sin parámetros: se activa con el resultado de la consulta.</span>'}</div><label>Acción<select id="a-${d.id}">${ACT.map(a=>`<option ${a===r.act?'selected':''}>${a}</option>`).join('')}</select></label></div>`}).join('')}</div>`).join('')}
+$('v-cfg').addEventListener('input',onCfg);$('v-cfg').addEventListener('change',onCfg);
+function onCfg(e){const id=e.target.id;if(!id||id==='c-txt')return;
+if(id==='cfg-trm'){cfg.gen.trm=num(e.target.value)??0}else if(id==='cfg-tok'){cfg.gen.tok=e.target.value.trim()}
+else if(id.startsWith('on-')){cfg.r[id.slice(3)].on=e.target.checked}
+else if(id.startsWith('a-')){cfg.r[id.slice(2)].act=e.target.value}
+else if(id.startsWith('p-')){const[,rid,k]=id.split('-');const d=DEF.find(x=>x.id===rid).p.find(x=>x.k===k);if(d.opts)cfg.r[rid].p[k]=e.target.value;else{const v=parseFloat(String(e.target.value).replace(/\./g,'').replace(',','.'));if(!isNaN(v))cfg.r[rid].p[k]=d.dec?parseFloat(String(e.target.value).replace(',','.')):v}}
+else return;saveCfg();$('c-msg').textContent='Guardado.';run()}
+$('c-rst').addEventListener('click',()=>{cfg=fresh();saveCfg();drawCfg();run();$('c-msg').textContent='Valores iniciales restaurados.'});
+$('c-exp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(cfg,null,1));$('c-msg').textContent='Configuración copiada. Guárdala para compartirla con Cumplimiento.'}catch(e){$('c-msg').textContent='El navegador no permitió copiar.'}});
+$('c-imp').addEventListener('click',()=>{$('c-impbox').classList.remove('hidden');$('c-txt').focus()});
+$('c-cancel').addEventListener('click',()=>$('c-impbox').classList.add('hidden'));
+$('c-apply').addEventListener('click',()=>{try{cfg=merge(JSON.parse($('c-txt').value));saveCfg();drawCfg();run();$('c-impbox').classList.add('hidden');$('c-msg').textContent='Configuración aplicada.'}catch(e){$('c-msg').textContent='El texto no es una configuración válida.'}});
+
+/* ---------- historial ---------- */
+const HC=[['fecha','Fecha'],['tipo','Tipo'],['tercero','Tercero'],['doc','Documento o NIT'],['monto','Monto'],['decision','Decisión'],['reglas','Reglas activadas']];
+function drawHist(){const h=store.get('otc-hist',[]);$('h-t').innerHTML=h.length?`<thead><tr>${HC.map(c=>`<th style="text-align:left;padding:8px;border-bottom:1px solid var(--line);color:var(--mut)">${c[1]}</th>`).join('')}</tr></thead><tbody>${h.map(r=>`<tr>${HC.map(c=>`<td style="padding:8px;border-bottom:1px solid var(--line)">${esc(c[0]==='monto'?cop(r[c[0]]):r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody>`:'<tr><td class="note">Aún no hay evaluaciones guardadas.</td></tr>'}
+$('h-csv').addEventListener('click',async()=>{const h=store.get('otc-hist',[]);const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const t=[HC.map(c=>q(c[1])).join(',')].concat(h.map(r=>HC.map(c=>q(r[c[0]])).join(','))).join('\n');try{await navigator.clipboard.writeText(t);$('h-msg').textContent='CSV copiado.'}catch(e){$('h-msg').textContent='El navegador no permitió copiar.'}});
+$('h-clr').addEventListener('click',()=>{if($('h-clr').dataset.k){store.set('otc-hist',[]);drawHist();$('h-clr').textContent='Borrar historial';delete $('h-clr').dataset.k;$('h-msg').textContent='Historial borrado.'}else{$('h-clr').dataset.k=1;$('h-clr').textContent='Confirmar: borrar todo';$('h-msg').textContent='Pulsa de nuevo para borrar.'}});
+
+drawCfg();run();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#v-eval input,#v-eval select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
