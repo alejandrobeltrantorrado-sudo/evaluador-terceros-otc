@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const { loadSiis } = require('./siis');
 const PORT = process.env.PORT || 3000;
 const UPSTREAM = process.env.RUES_URL || 'https://www.datos.gov.co/resource/c82u-588k.json';
 const TOKEN = process.env.SOCRATA_APP_TOKEN || '';
@@ -13,6 +14,11 @@ const PASS = process.env.ACCESS_PASS || '';
 const PAGE_PATH = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find(p => fs.existsSync(p));
 if (!PAGE_PATH) { console.error('No se encontró index.html: súbelo a la raíz del repositorio o a la carpeta public.'); process.exit(1); }
 const PAGE = fs.readFileSync(PAGE_PATH);
+
+let SIIS = { byNit: new Map(), files: [] };
+loadSiis([__dirname, path.join(__dirname, 'supersociedades')])
+  .then(s => { SIIS = s; console.log(`SIIS: ${s.byNit.size} empresas cargadas de ${s.files.length} archivos`); })
+  .catch(e => console.error('SIIS: error al cargar', e.message));
 
 const cache = new Map(); // consulta -> {t, data}
 const hits = new Map();  // ip -> [tiempos]
@@ -72,7 +78,7 @@ async function rues(query) {
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  if (u.pathname === '/health') return send(res, 200, { ok: true });
+  if (u.pathname === '/health') return send(res, 200, { ok: true, siis: SIIS.byNit.size, archivos: SIIS.files });
   if (!authorized(req)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Evaluador OTC"' });
     return res.end('Acceso restringido');
@@ -83,6 +89,11 @@ http.createServer(async (req, res) => {
     if (limited(ip)) return send(res, 429, { error: 'Demasiadas consultas. Espera un minuto.' });
     try { const r = await rues(u.searchParams); return send(res, r.status, r.body); }
     catch (e) { return send(res, 502, { error: 'No se pudo consultar el RUES: ' + e.message }); }
+  }
+  if (u.pathname === '/api/siis') {
+    const nit = (u.searchParams.get('nit') || '').replace(/\D/g, '');
+    const rec = SIIS.byNit.get(nit) || (nit.length === 10 ? SIIS.byNit.get(nit.slice(0, 9)) : null);
+    return rec ? send(res, 200, { encontrado: true, ...rec, archivos: SIIS.files.length }) : send(res, 200, { encontrado: false, empresas: SIIS.byNit.size });
   }
   send(res, 404, { error: 'No encontrado' });
 }).listen(PORT, () => console.log('Evaluador OTC en el puerto ' + PORT));
