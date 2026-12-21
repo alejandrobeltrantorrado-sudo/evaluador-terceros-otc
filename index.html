@@ -264,6 +264,7 @@ const DEF=[
 {g:'Empresa: registro mercantil (RUES)',id:'E4',n:'Empresa recién constituida',why:'Las empresas nuevas que mueven montos altos encajan en la tipología de empresas de fachada.',act:'Retener para revisión',p:[{k:'m',l:'Antigüedad mínima en meses',v:6}]},
 {g:'Empresa: coherencia financiera',id:'F1',n:'Sin perfil financiero o corte antiguo',why:'Sin cifras no se puede medir la coherencia. Por defecto solo informa, para no castigar la falta de dato.',act:'Ninguna (solo informar)',p:[{k:'m',l:'Antigüedad máxima del corte en meses',v:18}]},
 {g:'Empresa: coherencia financiera',id:'F10',n:'Empresa constituida después del último corte anual',why:'Una empresa matriculada después del último cierre no tiene estados financieros anuales en ninguna fuente pública. Hay que pedirle su balance de apertura o estados intermedios para poder medir su coherencia.',act:'Pedir información',p:[{k:'y',l:'Año del último corte anual disponible (vacío = año anterior al actual)',v:''}]},
+{g:'Empresa: coherencia financiera',id:'F11',n:'Empresa sin estados financieros en el SIIS con monto relevante',why:'Si la empresa no reporta a la Supersociedades no hay cifras públicas para medir si el monto es coherente con su operación. Por encima del umbral, hay que pedirle sus estados financieros.',act:'Pedir información',p:[{k:'usd',l:'Desde qué monto en USD',v:10000},{k:'b',l:'Monto que se compara',v:'30',opts:[['1','Este pago'],['30','Acumulado 30 días + este pago']]}]},
 {g:'Empresa: coherencia financiera',id:'F2',n:'Activos frente al monto',why:'Si la empresa recibe mucho más de lo que su tamaño sugiere, puede ser una empresa de papel.',act:'Pedir información',p:[{k:'f',l:'Activos mínimos (veces el monto)',v:0.5,dec:true},{k:'b',l:'Monto que se compara',v:'30',opts:[['1','Este pago'],['30','Acumulado 30 días + este pago']]}]},
 {g:'Empresa: coherencia financiera',id:'F3',n:'Patrimonio mínimo frente al monto',why:'Opcional. Exige que la empresa tenga respaldo propio frente a lo que recibe.',act:'Pedir información',off:true,p:[{k:'f',l:'Patrimonio mínimo (veces el monto)',v:0.2,dec:true}]},
 {g:'Empresa: coherencia financiera',id:'F4',n:'Patrimonio negativo',why:'Una empresa en quiebra técnica que recibe flujos relevantes requiere explicación.',act:'Retener para revisión',p:[]},
@@ -295,7 +296,7 @@ $('tp-p').addEventListener('click',()=>setTipo('p'));$('tp-e').addEventListener(
 
 /* ---------- RUES ---------- */
 const API='https://www.datos.gov.co/resource/c82u-588k.json';
-let rows=[],emp=null,ruesQ=false;
+let rows=[],emp=null,ruesQ=false,siisSt='';
 const pick=(r,names,re)=>{for(const n of names)if(r[n]!=null&&r[n]!=='')return r[n];if(re){const k=Object.keys(r).find(k=>re.test(k)&&r[k]!=='');if(k)return r[k]}return ''};
 const pdate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{4})(\d{2})(\d{2})$/)||s.match(/^(\d{4})-(\d{2})-(\d{2})/)||null;if(m)return new Date(+m[1],+m[2]-1,+m[3]);m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return new Date(+m[3],+m[2]-1,+m[1]);return null};
 const fmtD=d=>d?d.toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'numeric'}):'—';
@@ -306,7 +307,7 @@ const SERVER=location.protocol.startsWith('http')&&!/claude|anthropic/.test(loca
 async function q(url){const t=cfg.gen.tok?.trim();const u=url+(t?'&$$app_token='+encodeURIComponent(t):'');const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 async function viaServer(p){const r=await fetch('/api/rues?'+p);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j.rows||[]}
 async function rues(){const s=$('e-q').value.trim();if(!s){msg('Escribe un NIT o una razón social.','bad');return}
-msg('Consultando el RUES en datos.gov.co…');$('e-list').innerHTML='';emp=null;ruesQ=false;renderEmp();
+msg('Consultando el RUES en datos.gov.co…');$('e-list').innerHTML='';emp=null;clearFin();ruesQ=false;renderEmp();
 const d=s.replace(/\D/g,'');const isNit=d.length>=6&&d.length===s.replace(/[\s.\-]/g,'').length;
 try{rows=[];
 if(SERVER){rows=await viaServer(isNit?'nit='+d:'q='+encodeURIComponent(s))}
@@ -318,17 +319,18 @@ rows=rows.map(norm).sort((a,b)=>(b.estado==='ACTIVA')-(a.estado==='ACTIVA')||(b.
 msg(`El RUES devolvió ${rows.length} registro${rows.length>1?'s':''}. Elige el que corresponde.`);listRows();choose(0)}
 catch(e){ruesQ=false;msg(`No se pudo consultar el RUES (${esc(e.message)}). Si estás viendo esta página dentro de Claude, ese entorno bloquea conexiones externas: usa la versión en Railway. También puedes usar el ejemplo.`,'bad');run()}}
 const listRows=()=>{$('e-list').innerHTML=rows.length>1?`<label>Registros encontrados<select id="e-sel">${rows.map((r,i)=>`<option value="${i}">${esc(r.razon)} · NIT ${esc(r.nit)} · ${esc(r.estado||'sin estado')}</option>`).join('')}</select></label>`:'';const s=$('e-sel');if(s)s.addEventListener('change',()=>choose(+s.value))};
-const choose=i=>{emp=rows[i];renderEmp();run();if(SERVER&&emp.nit)siis(emp.nit)};
+const choose=i=>{if(emp&&rows[i]&&emp.nit!==rows[i].nit)clearFin();emp=rows[i];renderEmp();run();if(SERVER&&emp.nit)siis(emp.nit)};
+const clearFin=()=>{siisSt='';['f-y','f-a','f-l','f-eq','f-i'].forEach(i=>$(i).value='');$('f-src').value='';$('f-msg').innerHTML=''};
 const fmsg=(h,k)=>{$('f-msg').innerHTML=h?`<div class="msg ${k||'info'}">${h}</div>`:''};
 async function siis(nit){nit=String(nit||'').replace(/\D/g,'');if(!nit){fmsg('Primero escribe o consulta un NIT.','bad');return}
-if(!SERVER){fmsg('La búsqueda en Supersociedades solo funciona en la versión publicada en Railway.','bad');return}
-fmsg('Buscando en los reportes de la Supersociedades…');
+if(!SERVER){siisSt='error';fmsg('La búsqueda en Supersociedades solo funciona en la versión publicada en Railway.','bad');run();return}
+clearFin();fmsg('Buscando en los reportes de la Supersociedades…');
 try{const r=await fetch('/api/siis?nit='+nit);const j=await r.json();
-if(!j.encontrado){fmsg((j.avisoEnLinea?`No se pudo consultar el SIIS en línea (${esc(j.avisoEnLinea)}). `:'')+'La empresa no reporta estados financieros a la Supersociedades, o no aparece. Escribe las cifras a mano o pídeselas al tercero.','bad');return}
+if(!j.encontrado){siisSt=j.avisoEnLinea?'error':'notfound';run();fmsg((j.avisoEnLinea?`No se pudo consultar el SIIS en línea (${esc(j.avisoEnLinea)}). `:'')+'La empresa no reporta estados financieros a la Supersociedades, o no aparece. Escribe las cifras a mano o pídeselas al tercero.','bad');return}
 const set=(i,v)=>{$(i).value=v==null?'':String(Math.round(v))};
-$('f-src').value='Supersociedades (SIIS)';$('f-y').value=String(j.corte).slice(0,4);set('f-a',j.activos);set('f-l',j.pasivos);set('f-eq',j.patrimonio);set('f-i',j.ingresos);
+siisSt='found';$('f-src').value='Supersociedades (SIIS)';$('f-y').value=String(j.corte).slice(0,4);set('f-a',j.activos);set('f-l',j.pasivos);set('f-eq',j.patrimonio);set('f-i',j.ingresos);
 fmsg(`Cargado desde la Supersociedades (${esc(j.fuente||'SIIS')}): ${esc(j.razon)}, corte ${esc(j.corte)} (${esc(j.punto)}). Las cifras venían en ${esc(String(j.unidadOriginal).toLowerCase())} y se convirtieron a pesos.`+(j.ingresos==null&&j.ingresosParciales!=null?` El corte no es anual, así que los ingresos (${cop(j.ingresosParciales)} en lo corrido del año) no se usan en las reglas de ingreso.`:''));run()}
-catch(e){fmsg('No se pudo consultar el servidor: '+esc(e.message),'bad')}}
+catch(e){siisSt='error';run();fmsg('No se pudo consultar el servidor: '+esc(e.message),'bad')}}
 const kv=(k,v)=>`<div class="attr"><span>${k}</span><b>${v?esc(v):'<i class="vac">VACÍO</i>'}</b></div>`;
 function renderEmp(){if(!emp){$('e-res').innerHTML='';return}const e=emp;
 $('e-res').innerHTML=`<div class="rues">
@@ -376,6 +378,12 @@ const A=V('f-a'),L=V('f-l'),I=V('f-i'),Y=V('f-y');let EQ=V('f-eq');if(EQ==null&&
 if(!emp||!emp.fm)add('F10','nd','Falta la fecha de matrícula del RUES.');
 else{const nueva=emp.fm>corte,conCifras=$('f-src').value==='Estados financieros del cliente'&&V('f-a')!=null;
 add('F10',nueva&&!conCifras?'hit':nueva?'sop':'ok',nueva?(conCifras?`Matriculada el ${fmtD(emp.fm)}; ya hay cifras aportadas por el cliente.`:`Matriculada el ${fmtD(emp.fm)}, después del corte del 31 de diciembre de ${yc}. Pide el balance de apertura o estados financieros intermedios firmados por contador, y el RUT.`):`Matriculada el ${fmtD(emp.fm)}.`)}}
+{const cli=$('f-src').value==='Estados financieros del cliente'&&V('f-a')!=null;
+if(siisSt==='found')add('F11','ok','La empresa tiene estados financieros en el SIIS.');
+else if(m==null)add('F11','nd','Falta el monto del pago.');
+else{const base=P('F11').b==='1'?m:a30+m,lim=usd(P('F11').usd),sobre=base>lim;
+const por=siisSt==='notfound'?'No aparece en el SIIS':siisSt==='error'?'No se pudo consultar el SIIS':'Aún no se ha consultado el SIIS';
+add('F11',!sobre?'ok':cli?'sop':'hit',`${por}. Monto comparado: ${cop(base)}. Umbral: ${cop(lim)}.`+(sobre&&!cli?' Pide estados financieros del último cierre firmados por contador (o certificación de ingresos) y el RUT.':''))}}
 const src=$('f-src').value;const edad=Y?(Date.now()-new Date(Y,11,31))/2629800000:null;
 const sinPerfil=!src||A==null&&I==null;const viejo=Y&&edad>P('F1').m;
 add('F1',sinPerfil||viejo||!Y?'hit':'ok',sinPerfil?'No hay cifras financieras.':!Y?'Falta el año de corte.':`Corte ${Y}.`);
@@ -403,7 +411,7 @@ const ready=(tipo==='p'?($('p-nd').value.trim()!==''):!!emp)&&V('o-m')!=null;
 $('dec').className='dec '+(ready?(sev>=4?'d4':sev===3?'d3':sev===2?'d2':'d0'):'d1');
 $('dec').innerHTML=ready?`<b>${label}</b><span>${sub}</span>`:`<b>Completa los datos</b><span>${tipo==='p'&&!$('p-nd').value.trim()?'Falta el número de documento.':tipo==='e'&&!emp?'Falta consultar la empresa en el RUES.':'Falta el monto del pago.'} La decisión se calcula con lo que ya hay.</span>`;
 const shown=out.filter(x=>x.on&&(x.st==='hit'||(x.st==='sop')));
-$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="tag ${x.st==='sop'?'t-ok':'t'+SEV[x.act]}">${x.st==='sop'?(x.id==='F10'?'Cubierta con cifras del cliente':'Cubierta con soporte'):esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
+$('hits').innerHTML=shown.length?shown.map(x=>`<div class="hit"><div class="t"><span>${x.id} · ${esc(x.n)}</span><span class="tag ${x.st==='sop'?'t-ok':'t'+SEV[x.act]}">${x.st==='sop'?(/F1[01]/.test(x.id)?'Cubierta con cifras del cliente':'Cubierta con soporte'):esc(x.act)}</span></div>${x.det?`<span>${esc(x.det)}</span>`:''}<span class="why">${esc(x.why)}</span></div>`).join(''):'<p class="note">Ninguna regla activada.</p>';
 const ic={hit:'✕',ok:'✓',nd:'–',sop:'✓'};
 $('allr').innerHTML=out.map(x=>`<div class="chk"><b aria-label="${x.st}">${ic[x.st]}</b><span><b>${x.id} ${esc(x.n)}</b>${x.on?'':' (desactivada)'}${x.det?' · '+esc(x.det):''}</span></div>`).join('');
 last={fecha:new Date().toLocaleString('es-CO'),tipo:tipo==='p'?'Persona':'Empresa',tercero:persona,doc:tipo==='p'?$('p-nd').value.trim():(emp?.nit||''),monto:V('o-m'),decision:ready?label:'Incompleta',reglas:act.map(x=>x.id).join(' ')}}
